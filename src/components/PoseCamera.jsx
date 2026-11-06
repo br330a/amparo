@@ -6,6 +6,8 @@ import {
 } from '@mediapipe/tasks-vision'
 
 import { createPoseDetector } from '../services/poseLandmarker'
+import { analyzePosture } from '../utils/classifyPosture'
+import { createWalkingDetector } from '../utils/detectWalking'
 
 export default function PoseCamera() {
   const videoRef = useRef(null)
@@ -16,8 +18,15 @@ export default function PoseCamera() {
   const sessionRef = useRef(0)
   const loadingRef = useRef(false)
 
+  const postureHistoryRef = useRef([])
+  const walkingDetectorRef = useRef(createWalkingDetector())
+
   const [status, setStatus] = useState('idle')
   const [personDetected, setPersonDetected] = useState(false)
+  const [posture, setPosture] = useState('Indeterminada')
+  const [isWalking, setIsWalking] = useState(false)
+  const [walkingInfo, setWalkingInfo] = useState(null)
+  const [metrics, setMetrics] = useState(null)
   const [error, setError] = useState('')
 
   const releaseResources = useCallback(() => {
@@ -43,23 +52,39 @@ export default function PoseCamera() {
     const context = canvas?.getContext('2d')
 
     if (canvas && context) {
-      context.clearRect(0, 0, canvas.width, canvas.height)
+      context.clearRect(
+        0,
+        0,
+        canvas.width,
+        canvas.height
+      )
     }
+  }, [])
+
+  const resetAnalysis = useCallback(() => {
+    postureHistoryRef.current = []
+    walkingDetectorRef.current.reset()
   }, [])
 
   useEffect(() => {
     return () => {
       sessionRef.current += 1
       releaseResources()
+      resetAnalysis()
     }
-  }, [releaseResources])
+  }, [releaseResources, resetAnalysis])
 
   function stopCamera() {
     sessionRef.current += 1
     releaseResources()
+    resetAnalysis()
 
     setStatus('idle')
     setPersonDetected(false)
+    setPosture('Indeterminada')
+    setIsWalking(false)
+    setWalkingInfo(null)
+    setMetrics(null)
     setError('')
   }
 
@@ -69,9 +94,15 @@ export default function PoseCamera() {
     loadingRef.current = true
     const session = ++sessionRef.current
 
+    resetAnalysis()
+
     setStatus('loading')
     setError('')
     setPersonDetected(false)
+    setPosture('Indeterminada')
+    setIsWalking(false)
+    setWalkingInfo(null)
+    setMetrics(null)
 
     try {
       if (!navigator.mediaDevices?.getUserMedia) {
@@ -97,7 +128,9 @@ export default function PoseCamera() {
       })
 
       if (session !== sessionRef.current) {
-        stream.getTracks().forEach((track) => track.stop())
+        stream.getTracks().forEach((track) => {
+          track.stop()
+        })
         return
       }
 
@@ -125,27 +158,39 @@ export default function PoseCamera() {
       }
 
       const drawing = new DrawingUtils(context)
+
       let lastVideoTime = -1
-      let lastStatusUpdate = 0
+      let lastInferenceTime = 0
+      let lastAnalysisTime = 0
 
       function renderFrame(timestamp) {
         if (session !== sessionRef.current) return
 
         try {
-          if (
+          const newFrame =
             video.readyState >= 2 &&
             video.currentTime !== lastVideoTime
+
+          if (
+            newFrame &&
+            timestamp - lastInferenceTime >= 70
           ) {
             lastVideoTime = video.currentTime
+            lastInferenceTime = timestamp
 
-            const result = detector.detectForVideo(video, timestamp)
-            const landmarks = result.landmarks[0]
+            const result = detector.detectForVideo(
+              video,
+              timestamp
+            )
+
+            const landmarks = result.landmarks?.[0]
+            const worldLandmarks = result.worldLandmarks?.[0]
 
             context.clearRect(
               0,
               0,
               canvas.width,
-              canvas.height,
+              canvas.height
             )
 
             if (landmarks) {
@@ -155,7 +200,7 @@ export default function PoseCamera() {
                 {
                   color: '#22c55e',
                   lineWidth: 3,
-                },
+                }
               )
 
               drawing.drawLandmarks(landmarks, {
@@ -164,34 +209,116 @@ export default function PoseCamera() {
               })
             }
 
-            if (timestamp - lastStatusUpdate >= 400) {
+            if (timestamp - lastAnalysisTime >= 120) {
+              lastAnalysisTime = timestamp
               setPersonDetected(Boolean(landmarks))
-              lastStatusUpdate = timestamp
+
+              if (!landmarks) {
+                resetAnalysis()
+
+                setPosture('Indeterminada')
+                setIsWalking(false)
+                setWalkingInfo(null)
+                setMetrics(null)
+              } else {
+                const analysis = analyzePosture(
+                  landmarks,
+                  worldLandmarks,
+                  canvas.width,
+                  canvas.height
+                )
+
+                // Estabilização da postura.
+                const history = postureHistoryRef.current
+
+                history.push(analysis.label)
+
+                if (history.length > 7) {
+                  history.shift()
+                }
+
+                const counts = new Map()
+
+                for (const value of history) {
+                  counts.set(
+                    value,
+                    (counts.get(value) ?? 0) + 1
+                  )
+                }
+
+                const [mostFrequent, occurrences] =
+                  [...counts.entries()].sort(
+                    (a, b) => b[1] - a[1]
+                  )[0]
+
+                if (occurrences >= 4) {
+                  setPosture(mostFrequent)
+                }
+
+                // Caminhada: passos + deslocamento.
+                const walkingResult =
+                  walkingDetectorRef.current.update(
+                    analysis,
+                    timestamp,
+                    landmarks
+                  )
+
+                setIsWalking(walkingResult.isWalking)
+                setWalkingInfo(walkingResult)
+
+                setMetrics({
+                  quality: analysis.quality,
+                  torsoAngle: analysis.torsoAngle,
+                  kneeAngles: analysis.kneeAngles,
+                })
+              }
             }
           }
 
-          animationRef.current = requestAnimationFrame(renderFrame)
+          animationRef.current =
+            requestAnimationFrame(renderFrame)
         } catch (detectionError) {
-          console.error('Erro no reconhecimento:', detectionError)
+          console.error(
+            'Erro no reconhecimento:',
+            detectionError
+          )
 
           sessionRef.current += 1
           releaseResources()
+          resetAnalysis()
 
           setStatus('error')
           setPersonDetected(false)
-          setError('O reconhecimento corporal foi interrompido.')
+          setPosture('Indeterminada')
+          setIsWalking(false)
+          setWalkingInfo(null)
+          setMetrics(null)
+          setError(
+            'O reconhecimento corporal foi interrompido.'
+          )
         }
       }
 
       setStatus('active')
-      animationRef.current = requestAnimationFrame(renderFrame)
+      animationRef.current =
+        requestAnimationFrame(renderFrame)
     } catch (cameraError) {
       if (session !== sessionRef.current) return
 
-      console.error('Erro ao iniciar a câmera:', cameraError)
+      console.error(
+        'Erro ao iniciar a câmera:',
+        cameraError
+      )
+
       releaseResources()
+      resetAnalysis()
 
       setStatus('error')
+      setPersonDetected(false)
+      setPosture('Indeterminada')
+      setIsWalking(false)
+      setWalkingInfo(null)
+      setMetrics(null)
 
       if (cameraError.name === 'NotAllowedError') {
         setError('Permissão da câmera negada pelo navegador.')
@@ -200,7 +327,9 @@ export default function PoseCamera() {
       } else if (cameraError.name === 'NotReadableError') {
         setError('A câmera está indisponível ou sendo usada.')
       } else {
-        setError('Não foi possível iniciar a câmera ou carregar a IA.')
+        setError(
+          'Não foi possível iniciar a câmera ou carregar a IA.'
+        )
       }
     } finally {
       loadingRef.current = false
@@ -209,6 +338,12 @@ export default function PoseCamera() {
 
   const isActive = status === 'active'
   const isLoading = status === 'loading'
+
+  function formatAngle(value) {
+    return Number.isFinite(value)
+      ? `${Math.round(value)}°`
+      : 'Indisponível'
+  }
 
   return (
     <section className="space-y-5">
@@ -248,6 +383,143 @@ export default function PoseCamera() {
             : 'Monitoramento desativado'}
       </div>
 
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-3">
+          <p className="text-sm text-blue-700">
+            Postura estimada
+          </p>
+
+          <p className="mt-1 text-lg font-semibold text-blue-950">
+            {isActive
+              ? posture
+              : 'Monitoramento desativado'}
+          </p>
+        </div>
+
+        <div
+          aria-live="polite"
+          className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3"
+        >
+          <p className="text-sm text-slate-600">
+            Atividade identificada
+          </p>
+
+          <p className="mt-1 text-lg font-semibold text-slate-900">
+            {isActive && personDetected
+              ? isWalking
+                ? 'Caminhando (estimativa)'
+                : 'Sem caminhada identificada'
+              : 'Indisponível'}
+          </p>
+
+          {isActive && walkingInfo && (
+            <p className="mt-2 text-xs text-slate-500">
+              {walkingInfo.reason}
+            </p>
+          )}
+        </div>
+      </div>
+
+      {isActive && metrics && (
+        <details className="rounded-lg border border-slate-200 p-4">
+          <summary className="cursor-pointer font-medium text-slate-700">
+            Indicadores de reconhecimento
+          </summary>
+
+          <div className="mt-3 grid gap-2 text-sm text-slate-600 sm:grid-cols-2">
+            <p>
+              Qualidade dos pontos: {metrics.quality}
+            </p>
+
+            <p>
+              Inclinação do tronco: {
+                formatAngle(metrics.torsoAngle)
+              }
+            </p>
+
+            <p>
+              Joelho esquerdo: {
+                formatAngle(metrics.kneeAngles[0])
+              }
+            </p>
+
+            <p>
+              Joelho direito: {
+                formatAngle(metrics.kneeAngles[1])
+              }
+            </p>
+          </div>
+
+          <p className="mt-3 text-xs text-slate-500">
+            Indicadores geométricos experimentais,
+            não medições clínicas.
+          </p>
+        </details>
+      )}
+
+      {isActive && walkingInfo && (
+        <details
+          open
+          className="rounded-lg border border-slate-200 p-4"
+        >
+          <summary className="cursor-pointer font-medium text-slate-700">
+            Indicadores de caminhada
+          </summary>
+
+          <div className="mt-3 grid gap-3 text-sm text-slate-600 sm:grid-cols-2">
+            <p>
+              Alternâncias das pernas: {
+                walkingInfo.alternations
+              }
+            </p>
+
+            <p>
+              Padrão de passos: {
+                walkingInfo.stepsDetected ? 'Sim' : 'Não'
+              }
+            </p>
+
+            <p>
+              Deslocamento identificado: {
+                walkingInfo.displacementDetected
+                  ? 'Sim'
+                  : 'Não'
+              }
+            </p>
+
+            <p>
+              Direção estimada: {
+                walkingInfo.movement
+              }
+            </p>
+
+            <p>
+              Deslocamento lateral: {
+                walkingInfo.lateralPct
+              }% da largura da imagem
+            </p>
+
+            <p>
+              Variação aparente de escala: {
+                walkingInfo.depthPct
+              }%
+            </p>
+
+            <p>
+              Janela analisada: {
+                walkingInfo.observationSeconds
+              } s
+            </p>
+          </div>
+
+          <p className="mt-3 text-xs text-slate-500">
+            A movimentação é estimada pela câmera fixa.
+            Esses valores não representam distâncias reais
+            medidas em metros.
+          </p>
+        </details>
+      )}
+
       {error && (
         <p role="alert" className="text-sm text-red-600">
           {error}
@@ -261,7 +533,9 @@ export default function PoseCamera() {
           disabled={isActive || isLoading}
           className="rounded-lg bg-blue-700 px-5 py-3 font-medium text-white disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {isLoading ? 'Carregando...' : 'Iniciar câmera'}
+          {isLoading
+            ? 'Carregando...'
+            : 'Iniciar câmera'}
         </button>
 
         <button
