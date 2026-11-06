@@ -39,3 +39,26 @@ ser verificadas por testes e documentação oficial.
 
 O desenvolvimento e a validação permanecem sob
 responsabilidade da equipe.
+
+## Integração com MediaPipe
+
+Ferramenta: ChatGPT (OpenAI).
+
+Interação representativa:
+"Implementar reconhecimento corporal por webcam usando
+MediaPipe Pose Landmarker em uma aplicação React."
+
+Aplicações sugeridas:
+- Serviço de inicialização do Pose Landmarker;
+- Componente de câmera com useRef e useEffect;
+- Desenho dos pontos e conexões corporais;
+- Tratamento de erros e liberação da câmera.
+
+Validação:
+Executar testes de inicialização, reconhecimento,
+movimentação e encerramento da câmera.
+Registrar os resultados reais após os testes.
+
+Limitações:
+O MediaPipe fornece pontos corporais, mas ainda
+não identifica quedas ou emergências médicas.
