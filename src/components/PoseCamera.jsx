@@ -8,6 +8,7 @@ import {
 import { createPoseDetector } from '../services/poseLandmarker'
 import { analyzePosture } from '../utils/classifyPosture'
 import { createWalkingDetector } from '../utils/detectWalking'
+import { createFallDetector } from '../utils/detectFall'
 
 export default function PoseCamera() {
   const videoRef = useRef(null)
@@ -20,12 +21,14 @@ export default function PoseCamera() {
 
   const postureHistoryRef = useRef([])
   const walkingDetectorRef = useRef(createWalkingDetector())
+  const fallDetectorRef = useRef(createFallDetector())
 
   const [status, setStatus] = useState('idle')
   const [personDetected, setPersonDetected] = useState(false)
   const [posture, setPosture] = useState('Indeterminada')
   const [isWalking, setIsWalking] = useState(false)
   const [walkingInfo, setWalkingInfo] = useState(null)
+  const [fallInfo, setFallInfo] = useState(null)
   const [metrics, setMetrics] = useState(null)
   const [error, setError] = useState('')
 
@@ -38,6 +41,7 @@ export default function PoseCamera() {
     streamRef.current?.getTracks().forEach((track) => {
       track.stop()
     })
+
     streamRef.current = null
 
     if (videoRef.current) {
@@ -64,6 +68,7 @@ export default function PoseCamera() {
   const resetAnalysis = useCallback(() => {
     postureHistoryRef.current = []
     walkingDetectorRef.current.reset()
+    fallDetectorRef.current.reset()
   }, [])
 
   useEffect(() => {
@@ -84,8 +89,17 @@ export default function PoseCamera() {
     setPosture('Indeterminada')
     setIsWalking(false)
     setWalkingInfo(null)
+    setFallInfo(null)
     setMetrics(null)
     setError('')
+  }
+
+  function dismissFall() {
+    const result = fallDetectorRef.current.dismiss(
+      performance.now()
+    )
+
+    setFallInfo(result)
   }
 
   async function startCamera() {
@@ -102,6 +116,7 @@ export default function PoseCamera() {
     setPosture('Indeterminada')
     setIsWalking(false)
     setWalkingInfo(null)
+    setFallInfo(null)
     setMetrics(null)
 
     try {
@@ -118,14 +133,15 @@ export default function PoseCamera() {
 
       detectorRef.current = detector
 
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: false,
-        video: {
-          width: { ideal: 640 },
-          height: { ideal: 480 },
-          facingMode: 'user',
-        },
-      })
+      const stream =
+        await navigator.mediaDevices.getUserMedia({
+          audio: false,
+          video: {
+            width: { ideal: 640 },
+            height: { ideal: 480 },
+            facingMode: 'user',
+          },
+        })
 
       if (session !== sessionRef.current) {
         stream.getTracks().forEach((track) => {
@@ -184,7 +200,8 @@ export default function PoseCamera() {
             )
 
             const landmarks = result.landmarks?.[0]
-            const worldLandmarks = result.worldLandmarks?.[0]
+            const worldLandmarks =
+              result.worldLandmarks?.[0]
 
             context.clearRect(
               0,
@@ -211,14 +228,24 @@ export default function PoseCamera() {
 
             if (timestamp - lastAnalysisTime >= 120) {
               lastAnalysisTime = timestamp
+
               setPersonDetected(Boolean(landmarks))
 
               if (!landmarks) {
-                resetAnalysis()
+                postureHistoryRef.current = []
+                walkingDetectorRef.current.reset()
+
+                const fallResult =
+                  fallDetectorRef.current.update(
+                    null,
+                    null,
+                    timestamp
+                  )
 
                 setPosture('Indeterminada')
                 setIsWalking(false)
                 setWalkingInfo(null)
+                setFallInfo(fallResult)
                 setMetrics(null)
               } else {
                 const analysis = analyzePosture(
@@ -228,7 +255,7 @@ export default function PoseCamera() {
                   canvas.height
                 )
 
-                // Estabilização da postura.
+                // Estabiliza a postura apresentada.
                 const history = postureHistoryRef.current
 
                 history.push(analysis.label)
@@ -255,7 +282,7 @@ export default function PoseCamera() {
                   setPosture(mostFrequent)
                 }
 
-                // Caminhada: passos + deslocamento.
+                // Analisa a caminhada.
                 const walkingResult =
                   walkingDetectorRef.current.update(
                     analysis,
@@ -265,6 +292,16 @@ export default function PoseCamera() {
 
                 setIsWalking(walkingResult.isWalking)
                 setWalkingInfo(walkingResult)
+
+                // Analisa possíveis quedas.
+                const fallResult =
+                  fallDetectorRef.current.update(
+                    analysis,
+                    landmarks,
+                    timestamp
+                  )
+
+                setFallInfo(fallResult)
 
                 setMetrics({
                   quality: analysis.quality,
@@ -292,7 +329,9 @@ export default function PoseCamera() {
           setPosture('Indeterminada')
           setIsWalking(false)
           setWalkingInfo(null)
+          setFallInfo(null)
           setMetrics(null)
+
           setError(
             'O reconhecimento corporal foi interrompido.'
           )
@@ -300,6 +339,7 @@ export default function PoseCamera() {
       }
 
       setStatus('active')
+
       animationRef.current =
         requestAnimationFrame(renderFrame)
     } catch (cameraError) {
@@ -318,14 +358,19 @@ export default function PoseCamera() {
       setPosture('Indeterminada')
       setIsWalking(false)
       setWalkingInfo(null)
+      setFallInfo(null)
       setMetrics(null)
 
       if (cameraError.name === 'NotAllowedError') {
-        setError('Permissão da câmera negada pelo navegador.')
+        setError(
+          'Permissão da câmera negada pelo navegador.'
+        )
       } else if (cameraError.name === 'NotFoundError') {
         setError('Nenhuma câmera foi encontrada.')
       } else if (cameraError.name === 'NotReadableError') {
-        setError('A câmera está indisponível ou sendo usada.')
+        setError(
+          'A câmera está indisponível ou sendo usada.'
+        )
       } else {
         setError(
           'Não foi possível iniciar a câmera ou carregar a IA.'
@@ -338,10 +383,20 @@ export default function PoseCamera() {
 
   const isActive = status === 'active'
   const isLoading = status === 'loading'
+  const fallState = fallInfo?.state ?? 'normal'
+
+  const isSuspected = fallState === 'suspeita'
+  const isVerifying = fallState === 'verificando'
 
   function formatAngle(value) {
     return Number.isFinite(value)
       ? `${Math.round(value)}°`
+      : 'Indisponível'
+  }
+
+  function formatNumber(value, suffix = '') {
+    return Number.isFinite(value)
+      ? `${value.toFixed(1)}${suffix}`
       : 'Indisponível'
   }
 
@@ -396,10 +451,7 @@ export default function PoseCamera() {
           </p>
         </div>
 
-        <div
-          aria-live="polite"
-          className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3"
-        >
+        <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
           <p className="text-sm text-slate-600">
             Atividade identificada
           </p>
@@ -418,6 +470,62 @@ export default function PoseCamera() {
             </p>
           )}
         </div>
+      </div>
+
+      <div
+        className={
+          isSuspected
+            ? 'rounded-xl border border-red-300 bg-red-50 p-5'
+            : isVerifying
+              ? 'rounded-xl border border-amber-300 bg-amber-50 p-5'
+              : 'rounded-xl border border-slate-200 bg-slate-50 p-5'
+        }
+      >
+        <p className="text-sm font-medium text-slate-600">
+          Análise de possíveis quedas
+        </p>
+
+        <p
+          role={isSuspected ? 'alert' : undefined}
+          className={
+            isSuspected
+              ? 'mt-2 text-xl font-bold text-red-800'
+              : isVerifying
+                ? 'mt-2 text-xl font-bold text-amber-800'
+                : 'mt-2 text-xl font-semibold text-slate-900'
+          }
+        >
+          {!isActive
+            ? 'Monitoramento desativado'
+            : isSuspected
+              ? 'Suspeita de queda identificada'
+              : isVerifying
+                ? 'Verificando movimento suspeito'
+                : 'Nenhuma suspeita ativa'}
+        </p>
+
+        {isActive && fallInfo && (
+          <p className="mt-2 text-sm text-slate-600">
+            {fallInfo.reason}
+          </p>
+        )}
+
+        {isSuspected && isActive && (
+          <>
+            <p className="mt-3 text-sm text-red-800">
+              Evento experimental. Nenhuma chamada
+              ou notificação será enviada.
+            </p>
+
+            <button
+              type="button"
+              onClick={dismissFall}
+              className="mt-4 rounded-lg bg-red-700 px-5 py-3 font-medium text-white hover:bg-red-800"
+            >
+              Descartar suspeita
+            </button>
+          </>
+        )}
       </div>
 
       {isActive && metrics && (
@@ -449,19 +557,11 @@ export default function PoseCamera() {
               }
             </p>
           </div>
-
-          <p className="mt-3 text-xs text-slate-500">
-            Indicadores geométricos experimentais,
-            não medições clínicas.
-          </p>
         </details>
       )}
 
       {isActive && walkingInfo && (
-        <details
-          open
-          className="rounded-lg border border-slate-200 p-4"
-        >
+        <details className="rounded-lg border border-slate-200 p-4">
           <summary className="cursor-pointer font-medium text-slate-700">
             Indicadores de caminhada
           </summary>
@@ -496,7 +596,7 @@ export default function PoseCamera() {
             <p>
               Deslocamento lateral: {
                 walkingInfo.lateralPct
-              }% da largura da imagem
+              }%
             </p>
 
             <p>
@@ -511,11 +611,63 @@ export default function PoseCamera() {
               } s
             </p>
           </div>
+        </details>
+      )}
+
+      {isActive && fallInfo && (
+        <details
+          open={isVerifying}
+          className="rounded-lg border border-slate-200 p-4"
+        >
+          <summary className="cursor-pointer font-medium text-slate-700">
+            Indicadores de possíveis quedas
+          </summary>
+
+          <div className="mt-3 grid gap-3 text-sm text-slate-600 sm:grid-cols-2">
+            <p>
+              Estado: {fallInfo.state}
+            </p>
+
+            <p>
+              Variação de inclinação: {
+                formatAngle(fallInfo.angleChange)
+              }
+            </p>
+
+            <p>
+              Velocidade angular estimada: {
+                formatNumber(
+                  fallInfo.angularSpeed,
+                  '°/s'
+                )
+              }
+            </p>
+
+            <p>
+              Descida dos ombros na imagem: {
+                formatNumber(
+                  Number.isFinite(fallInfo.shoulderDrop)
+                    ? fallInfo.shoulderDrop * 100
+                    : null,
+                  '%'
+                )
+              }
+            </p>
+
+            <p>
+              Permanência horizontal: {
+                formatNumber(
+                  fallInfo.horizontalMs / 1000,
+                  ' s'
+                )
+              }
+            </p>
+          </div>
 
           <p className="mt-3 text-xs text-slate-500">
-            A movimentação é estimada pela câmera fixa.
-            Esses valores não representam distâncias reais
-            medidas em metros.
+            Indicadores experimentais calculados
+            a partir da imagem. Não são medições
+            clínicas nem confirmam uma queda real.
           </p>
         </details>
       )}
@@ -549,8 +701,9 @@ export default function PoseCamera() {
       </div>
 
       <p className="text-sm text-slate-500">
-        Protótipo experimental. A análise ocorre no navegador,
-        sem gravação de vídeo pelo Amparo.
+        Protótipo experimental. O processamento
+        de imagem ocorre no navegador, sem
+        gravação de vídeo pelo Amparo.
       </p>
     </section>
   )
