@@ -56,6 +56,8 @@ export function createFallDetector() {
       state,
       reason,
       angle: measurements?.angle ?? null,
+      movementAt: candidate?.movementAt ?? null,
+      confirmedAt: candidate?.confirmedAt ?? null,
       angleChange: measurements?.angleChange ?? null,
       angularSpeed: measurements?.angularSpeed ?? null,
       shoulderDrop: measurements?.shoulderDrop ?? null,
@@ -192,11 +194,13 @@ export function createFallDetector() {
 
           candidate = {
             startedAt: timestamp,
+            movementAt: new Date().toISOString(),
+            confirmedAt: null,
             horizontalSince:
-              angle >= SETTINGS.horizontalAngle
+                angle >= SETTINGS.horizontalAngle
                 ? timestamp
                 : null,
-          }
+            }
 
           reason =
             'Mudança rápida identificada; verificando permanência'
@@ -268,6 +272,8 @@ export function createFallDetector() {
           SETTINGS.horizontalHoldMs
         ) {
           state = 'suspeita'
+
+          candidate.confirmedAt = new Date().toISOString()
 
           reason =
             'Suspeita de queda: transição brusca e permanência horizontal'
