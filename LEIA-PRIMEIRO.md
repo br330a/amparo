@@ -1,35 +1,29 @@
-# Amparo — áudios M4A fixos e escuta automática
+# Amparo — suspeita de queda a partir da posição sentada
 
-## Arquivos substituídos
-- `src/hooks/useVoiceConfirmation.js`
-- `src/components/VoiceConfirmation.jsx`
+## Base
+Esta atualização foi criada sobre o perfil intermediário de detecção de quedas enviado anteriormente (`amparo-ajuste-equilibrado-queda.zip`). Não altera os limites de sensibilidade nem outros componentes.
 
-## Áudios existentes (não enviados neste ZIP)
-Coloque seus arquivos originais em:
-- `public/audio/audio1.m4a`
-- `public/audio/audio2.m4a`
+## O que muda
+- A referência inicial pode ser uma pessoa **em pé** (comportamento anterior) ou uma pessoa **sentada de forma estável**.
+- Para a referência sentada, o detector exige aproximadamente 480 ms de observações contínuas compatíveis com postura sentada e pequena variação de ângulo e posição, evitando que um agachamento momentâneo seja usado como referência sentada.
+- As regras seguintes de mudança rápida, posição final persistente, cancelamento por recuperação e proteção contra agachamento permanecem iguais.
+- Uma pessoa já deitada continua sem iniciar suspeita por esse fato isolado.
 
-A interface agora usa esses arquivos automaticamente. Não há mais seletor de voz, voz sintetizada do navegador nem checkbox de ativação dos áudios.
+## Instalação
+Na branch atual `fix/deteccao-queda-e-voz`, extraia este ZIP na raiz de `amparo/` e sobrescreva apenas os dois arquivos:
+- `src/utils/detectFall.js`
+- `src/utils/detectFall.test.js`
 
-## Microfone
-O áudio gravado e o reconhecimento de voz são recursos diferentes. A antiga versão não iniciava a escuta se o modo mãos-livres não tivesse sido autorizado.
-
-- Antes de monitorar uma pessoa, clique uma vez em **Ativar escuta automática** e autorize o microfone.
-- Para simulações, o botão **Simular protocolo de voz** também tenta solicitar a autorização, se ainda não estiver concedida.
-- Quando a pergunta gravada terminar, a aplicação tenta iniciar `SpeechRecognition` automaticamente.
-- Fale somente quando aparecer **Microfone ouvindo agora. Pode falar!**
-- Se o navegador falhar, a interface mostrará o erro e os botões continuam funcionando.
-
-O reconhecimento pode ser bloqueado pelo navegador mesmo após a permissão de microfone. O Amparo não oferece garantia de funcionamento como dispositivo de emergência real.
-
-## Validar
-```
-npm run dev
+## Testes
+```bash
+node --test src/utils/detectFall.test.js
 npm run lint
 npm run build
-node --test src/utils/detectFall.test.js
+npm run dev
 ```
 
-Teste: primeira pergunta, resposta "estou bem", resposta "preciso de ajuda", não responder às duas perguntas, bloqueio de microfone, e simulação com câmera desligada. Não encene quedas perigosas.
+Nesta revisão, **26 testes sintéticos** passaram com Node.js, incluindo as regressões anteriores, queda lateral e descida frontal partindo de pessoa sentada, movimento lento, agachamento e recuperação. São testes de lógica, não validação clínica ou garantia de detecção em imagens reais.
 
-**Git:** mantenha a branch `feat/protocolo-voz`; ainda não faça commit até confirmar a escuta automática em sua máquina.
+Para simular as condições visuais, prefira vídeos gravados em segurança e com consentimento. Não se jogue para tentar acionar o detector.
+
+Depois de validar, atualize `AI.md` com as alterações/testes reais e só então faça commit e push na branch; não é preciso criar outra branch.

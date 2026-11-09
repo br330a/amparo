@@ -217,7 +217,7 @@ export default function PoseCamera() {
                 setWalkingInfo(walkingResult)
 
                 const fallResult = fallDetectorRef.current.update(
-                  analysis, landmarks, timestamp
+                  analysis, landmarks, timestamp, worldLandmarks
                 )
                 setFallInfo(fallResult)
 
@@ -465,6 +465,10 @@ export default function PoseCamera() {
             <p>Variação de inclinação: {formatAngle(fallInfo.angleChange)}</p>
             <p>Velocidade angular média: {formatNumber(fallInfo.angularSpeed, '°/s')}</p>
             <p>Velocidade angular máxima: {formatNumber(fallInfo.peakAngularSpeed, '°/s')}</p>
+            <p>Inclinação espacial estimada: {formatAngle(fallInfo.spatialTilt)}</p>
+            <p>Variação espacial estimada: {formatAngle(fallInfo.spatialAngleChange)}</p>
+            <p>Variação aparente de escala: {formatNumber(fallInfo.scaleChangePct, '%')}</p>
+            <p>Critério de suspeita: {fallInfo.trigger ?? 'Nenhum'}</p>
             <p>Descida dos ombros: {formatNumber(
               Number.isFinite(fallInfo.shoulderDrop)
                 ? fallInfo.shoulderDrop * 100 : null, '%'

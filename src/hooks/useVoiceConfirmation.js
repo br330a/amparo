@@ -1,46 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { interpretVoiceResponse } from '../utils/interpretVoiceResponse'
 
-const RESPONSE_TIME_MS = 8000
+const RESPONSE_MS = 10000
 const AUDIO_TIMEOUT_MS = 12000
-const LISTEN_RETRY_MS = 300
-
-// Esses arquivos são a única voz do Amparo.
+const RESTART_DELAY_MS = 350
 const AUDIO_FILES = {
   1: `${import.meta.env.BASE_URL}audio/audio1.m4a`,
   2: `${import.meta.env.BASE_URL}audio/audio2.m4a`,
 }
 
-function interpretResponse(transcript) {
-  const phrase = transcript
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z\s]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-
-  if (!phrase) return null
-
-  if (/\b(nao preciso de ajuda|nao precisa de ajuda)\b/.test(phrase)) {
-    return 'safe'
-  }
-
-  if (
-    /\b(nao estou bem|nao to bem|estou mal|to mal|preciso de ajuda|me ajuda|socorro|me machuquei|me feri)\b/.test(phrase) ||
-    phrase === 'nao' ||
-    phrase === 'ajuda'
-  ) {
-    return 'help'
-  }
-
-  if (
-    /\b(estou bem|to bem|tudo bem|pode cancelar|estou legal)\b/.test(phrase) ||
-    phrase === 'sim'
-  ) {
-    return 'safe'
-  }
-
-  return null
+const ERROR_MESSAGES = {
+  'no-speech': 'Nenhuma fala reconhecida. O Amparo tentará ouvir novamente.',
+  'not-allowed': 'O navegador bloqueou o reconhecimento de fala. Confira a permissão do site.',
+  'service-not-allowed': 'O serviço de reconhecimento foi bloqueado pelo navegador.',
+  'audio-capture': 'O reconhecimento não conseguiu acessar o dispositivo de áudio.',
+  network: 'Falha de rede no serviço de reconhecimento de fala do navegador.',
+  'language-not-supported': 'Português brasileiro não disponível no serviço de reconhecimento.',
+  aborted: 'O reconhecimento foi interrompido.',
 }
 
 export function useVoiceConfirmation() {
@@ -51,414 +27,372 @@ export function useVoiceConfirmation() {
   const [message, setMessage] = useState('')
   const [transcript, setTranscript] = useState('')
   const [isListening, setIsListening] = useState(false)
+  const [recognitionStage, setRecognitionStage] = useState('Não iniciado')
+  const [recognitionError, setRecognitionError] = useState('')
+  const [micLevel, setMicLevel] = useState(0)
+  const [microphoneDevice, setMicrophoneDevice] = useState('')
   const [microphoneStatus, setMicrophoneStatus] = useState(() => {
     if (typeof window === 'undefined') return 'unsupported'
     return window.SpeechRecognition || window.webkitSpeechRecognition
-      ? 'off'
-      : 'unsupported'
+      ? 'off' : 'unsupported'
   })
 
   const phaseRef = useRef('idle')
   const sessionRef = useRef(0)
   const roundRef = useRef(0)
-  const permissionRequestRef = useRef(0)
-  const microphoneReadyRef = useRef(false)
+  const readyRef = useRef(false)
+  const permissionRef = useRef(0)
   const recognitionRef = useRef(null)
   const audioRef = useRef(null)
-  const listenRef = useRef(null)
   const onSafeRef = useRef(null)
-  const timersRef = useRef({ countdown: null, timeout: null, audio: null, retry: null })
+  const manualListenRef = useRef(null)
+  const meterRef = useRef({ stream: null, context: null })
+  const timersRef = useRef({ countdown: null, timeout: null, audio: null, retry: null, meter: null })
 
-  const changePhase = useCallback((nextPhase) => {
-    phaseRef.current = nextPhase
-    setPhase(nextPhase)
+  const setCurrentPhase = useCallback((value) => {
+    phaseRef.current = value
+    setPhase(value)
+  }, [])
+
+  const stopMeter = useCallback(() => {
+    const meter = meterRef.current
+    meterRef.current = { stream: null, context: null }
+    meter.stream?.getTracks().forEach((track) => track.stop())
+    if (meter.context) {
+      meter.context.close().catch(() => {})
+    }
+    setMicLevel(0)
   }, [])
 
   const stopRecognition = useCallback(() => {
     const recognition = recognitionRef.current
     recognitionRef.current = null
-
     if (recognition) {
       recognition.onstart = null
       recognition.onaudiostart = null
+      recognition.onsoundstart = null
+      recognition.onspeechstart = null
       recognition.onresult = null
       recognition.onerror = null
       recognition.onend = null
-
-      try {
-        recognition.abort()
-      } catch {
-        // O reconhecimento pode já estar encerrado.
-      }
+      try { recognition.abort() } catch { /* Já finalizado. */ }
     }
-
     setIsListening(false)
   }, [])
 
-  const clearRuntime = useCallback(() => {
-    const timers = timersRef.current
-
-    for (const key of Object.keys(timers)) {
-      if (timers[key] !== null) {
-        if (key === 'countdown') clearInterval(timers[key])
-        else clearTimeout(timers[key])
-        timers[key] = null
+  const cleanup = useCallback(() => {
+    for (const [key, timer] of Object.entries(timersRef.current)) {
+      if (timer != null) {
+        if (key === 'countdown' || key === 'meter') clearInterval(timer)
+        else clearTimeout(timer)
+        timersRef.current[key] = null
       }
     }
-
     stopRecognition()
-
+    stopMeter()
     const audio = audioRef.current
     audioRef.current = null
-
     if (audio) {
       audio.onended = null
       audio.onerror = null
       audio.pause()
       audio.removeAttribute('src')
-      audio.load()
     }
-  }, [stopRecognition])
+  }, [stopRecognition, stopMeter])
 
   const complete = useCallback((outcome) => {
-    if (phaseRef.current !== 'speaking' && phaseRef.current !== 'waiting') {
-      return
-    }
-
+    if (phaseRef.current !== 'speaking' && phaseRef.current !== 'waiting') return
     sessionRef.current += 1
-    clearRuntime()
-    listenRef.current = null
-    changePhase(outcome)
+    cleanup()
+    manualListenRef.current = null
+    setCurrentPhase(outcome)
     setSecondsLeft(0)
+    setRecognitionStage('Concluído')
 
     if (outcome === 'safe') {
-      setMessage('Você confirmou que está bem. Protocolo encerrado.')
+      setMessage('Resposta positiva recebida: suspeita descartada.')
       onSafeRef.current?.()
     } else if (outcome === 'help') {
       setMessage('Ajuda solicitada. Nenhum alerta real foi enviado.')
     } else {
       setMessage('Sem resposta após duas perguntas. Nenhum alerta real foi enviado.')
     }
-  }, [changePhase, clearRuntime])
+  }, [cleanup, setCurrentPhase])
 
   const reset = useCallback(() => {
     sessionRef.current += 1
     roundRef.current = 0
-    clearRuntime()
-    listenRef.current = null
+    cleanup()
+    manualListenRef.current = null
     onSafeRef.current = null
-
-    changePhase('idle')
+    setCurrentPhase('idle')
     setAttempt(0)
     setSecondsLeft(0)
     setSource(null)
     setMessage('')
     setTranscript('')
-  }, [changePhase, clearRuntime])
+    setRecognitionStage('Não iniciado')
+    setRecognitionError('')
+  }, [cleanup, setCurrentPhase])
 
-  // A autorização acontece uma vez, com ação explícita do usuário.
-  // O fluxo da queda não precisa de novo clique para TENTAR ouvir.
+  // Pré-autorização explícita. Ter acesso pelo getUserMedia NÃO assegura
+  // que o serviço SpeechRecognition funcionará (podem existir erros de rede).
   const enableHandsFree = useCallback(async () => {
-    if (microphoneReadyRef.current) return true
-
-    const Recognition =
-      window.SpeechRecognition || window.webkitSpeechRecognition
-
+    if (readyRef.current) return true
+    const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition
     if (!Recognition || !navigator.mediaDevices?.getUserMedia) {
       setMicrophoneStatus('unsupported')
-      setMessage('Reconhecimento de voz indisponível neste navegador.')
+      setMessage('Este navegador não oferece reconhecimento de fala compatível.')
       return false
     }
-
-    const requestId = ++permissionRequestRef.current
+    const request = ++permissionRef.current
     setMicrophoneStatus('requesting')
-    setMessage('Solicitando permissão de microfone...')
-
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true },
-        video: false,
+        audio: { echoCancellation: true, noiseSuppression: true }, video: false,
       })
-
-      // A permissão foi obtida; não mantemos uma gravação contínua.
+      const device = stream.getAudioTracks()[0]?.label ?? ''
       stream.getTracks().forEach((track) => track.stop())
-
-      if (requestId !== permissionRequestRef.current) return false
-
-      microphoneReadyRef.current = true
+      if (request !== permissionRef.current) return false
+      readyRef.current = true
+      setMicrophoneDevice(device)
       setMicrophoneStatus('ready')
-      setMessage('Microfone autorizado. A escuta começará após cada pergunta.')
+      setMessage('Microfone autorizado. O reconhecimento será testado na próxima pergunta.')
       return true
     } catch (error) {
-      if (requestId !== permissionRequestRef.current) return false
-
-      console.warn('Falha ao autorizar microfone:', error)
-      microphoneReadyRef.current = false
+      if (request !== permissionRef.current) return false
+      readyRef.current = false
       setMicrophoneStatus('blocked')
-      setMessage(
-        error?.name === 'NotAllowedError'
-          ? 'Permissão de microfone negada. Autorize nas configurações do navegador.'
-          : 'Não foi possível acessar o microfone. Confira o dispositivo e a permissão.'
-      )
+      setRecognitionError(error?.name ?? 'permission')
+      setMessage('Não foi possível autorizar o microfone: ' + (error?.message ?? 'erro'))
       return false
     }
   }, [])
 
   const disableHandsFree = useCallback(() => {
-    permissionRequestRef.current += 1
-    microphoneReadyRef.current = false
+    permissionRef.current += 1
+    readyRef.current = false
     stopRecognition()
+    stopMeter()
     setMicrophoneStatus('off')
     setMessage('Escuta automática desativada.')
-  }, [stopRecognition])
+  }, [stopRecognition, stopMeter])
 
   const start = useCallback((mode = 'test', onSafe = null) => {
     const session = ++sessionRef.current
     roundRef.current = 0
-    clearRuntime()
-    listenRef.current = null
+    cleanup()
     onSafeRef.current = onSafe
-
+    manualListenRef.current = null
     setSource(mode)
     setAttempt(0)
     setSecondsLeft(0)
     setTranscript('')
+    setRecognitionError('')
+    setRecognitionStage('Não iniciado')
     setMessage('')
 
-    function startListening(round, deadline, manual = false) {
-      if (
-        session !== sessionRef.current ||
-        round !== roundRef.current ||
-        phaseRef.current !== 'waiting' ||
-        recognitionRef.current ||
-        (!manual && !microphoneReadyRef.current)
-      ) {
-        return
+    async function startInputMeter(round) {
+      // O medidor apenas calcula a amplitude do microfone, sem gravar áudio.
+      if (!navigator.mediaDevices?.getUserMedia || !readyRef.current) return
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true }, video: false,
+        })
+        if (session !== sessionRef.current || round !== roundRef.current ||
+          phaseRef.current !== 'waiting') {
+          stream.getTracks().forEach((track) => track.stop())
+          return
+        }
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext
+        if (!AudioContextClass) {
+          stream.getTracks().forEach((track) => track.stop())
+          return
+        }
+        const context = new AudioContextClass()
+        const analyser = context.createAnalyser()
+        analyser.fftSize = 1024
+        context.createMediaStreamSource(stream).connect(analyser)
+        meterRef.current = { stream, context }
+        setMicrophoneDevice(stream.getAudioTracks()[0]?.label ?? '')
+        const values = new Uint8Array(analyser.fftSize)
+        timersRef.current.meter = setInterval(() => {
+          analyser.getByteTimeDomainData(values)
+          const rms = Math.sqrt(values.reduce((acc, v) =>
+            acc + ((v - 128) / 128) ** 2, 0) / values.length)
+          setMicLevel(Math.min(100, Math.round(rms * 900)))
+        }, 160)
+      } catch (error) {
+        setRecognitionError(error?.name ?? 'mic-meter')
+        setMessage('Falha ao medir o microfone. Veja a permissão e o dispositivo de entrada.')
       }
+    }
 
-      const Recognition =
-        window.SpeechRecognition || window.webkitSpeechRecognition
-
+    function startRecognition(round, deadline) {
+      if (session !== sessionRef.current || round !== roundRef.current ||
+        phaseRef.current !== 'waiting' || recognitionRef.current) return
+      const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition
       if (!Recognition) {
-        setMessage('Reconhecimento de voz não suportado. Use os botões.')
+        setRecognitionError('unsupported')
+        setRecognitionStage('Indisponível')
         return
       }
-
       const recognition = new Recognition()
       recognition.lang = 'pt-BR'
       recognition.continuous = false
       recognition.interimResults = false
       recognition.maxAlternatives = 1
-
       recognitionRef.current = recognition
       let canRetry = true
 
       recognition.onstart = () => {
         if (session !== sessionRef.current || round !== roundRef.current) return
         setIsListening(true)
-        setMessage('Ouvindo sua resposta...')
-
-        if (manual) {
-          microphoneReadyRef.current = true
-          setMicrophoneStatus('ready')
-        }
+        setRecognitionStage('Reconhecedor iniciado')
       }
-
       recognition.onaudiostart = () => {
         if (session !== sessionRef.current || round !== roundRef.current) return
-        setIsListening(true)
+        setRecognitionStage('Capturando áudio')
       }
-
+      recognition.onsoundstart = () => {
+        if (session !== sessionRef.current || round !== roundRef.current) return
+        setRecognitionStage('Som detectado')
+      }
+      recognition.onspeechstart = () => {
+        if (session !== sessionRef.current || round !== roundRef.current) return
+        setRecognitionStage('Fala detectada')
+      }
       recognition.onresult = (event) => {
         if (session !== sessionRef.current || round !== roundRef.current) return
-
         const spoken = event.results?.[0]?.[0]?.transcript?.trim() ?? ''
         setTranscript(spoken)
-
-        const response = interpretResponse(spoken)
-
-        if (response) {
-          complete(response)
-        } else {
-          setMessage('Não entendi. Diga “estou bem” ou “preciso de ajuda”.')
-        }
+        setRecognitionStage('Transcrição recebida')
+        const intent = interpretVoiceResponse(spoken)
+        if (intent) complete(intent)
+        else setMessage('Ouvi, mas não entendi a resposta. Diga “estou bem” ou “preciso de ajuda”.')
       }
-
       recognition.onerror = (event) => {
         if (session !== sessionRef.current || round !== roundRef.current) return
-
+        const code = event.error ?? 'unknown'
+        setRecognitionError(code)
+        setRecognitionStage('Falha de reconhecimento')
         setIsListening(false)
-        console.warn('Erro no reconhecimento de fala:', event.error)
-
-        if (event.error === 'no-speech' || event.error === 'aborted') {
-          setMessage('Nenhuma resposta reconhecida. Tentando ouvir novamente...')
-          return
-        }
-
-        canRetry = false
-
-        if (
-          event.error === 'not-allowed' ||
-          event.error === 'service-not-allowed' ||
-          event.error === 'audio-capture'
-        ) {
-          microphoneReadyRef.current = false
+        setMessage(ERROR_MESSAGES[code] ?? `Erro no reconhecimento: ${code}`)
+        console.warn('[Amparo] SpeechRecognition:', code, event.message ?? '')
+        if (!['no-speech', 'aborted'].includes(code)) canRetry = false
+        if (['not-allowed', 'service-not-allowed', 'audio-capture'].includes(code)) {
+          readyRef.current = false
           setMicrophoneStatus('blocked')
         }
-
-        setMessage(
-          `Falha no reconhecimento (${event.error}). Use os botões ou tente o microfone novamente.`
-        )
       }
-
       recognition.onend = () => {
-        if (recognitionRef.current === recognition) {
-          recognitionRef.current = null
-        }
-
+        if (recognitionRef.current === recognition) recognitionRef.current = null
         if (session !== sessionRef.current || round !== roundRef.current) return
-
         setIsListening(false)
-
-        if (
-          canRetry &&
-          microphoneReadyRef.current &&
-          phaseRef.current === 'waiting' &&
-          Date.now() < deadline - 700
-        ) {
+        if (canRetry && phaseRef.current === 'waiting' &&
+          Date.now() < deadline - 900) {
           timersRef.current.retry = setTimeout(() => {
             timersRef.current.retry = null
-            startListening(round, deadline)
-          }, LISTEN_RETRY_MS)
+            startRecognition(round, deadline)
+          }, RESTART_DELAY_MS)
         }
       }
-
       try {
         recognition.start()
+        setRecognitionStage('Iniciando reconhecimento...')
       } catch (error) {
         recognitionRef.current = null
-        setIsListening(false)
-        console.warn('Não foi possível iniciar SpeechRecognition:', error)
-        setMessage(
-          `Não foi possível iniciar a escuta (${error?.name ?? 'erro'}). Use os botões.`
-        )
+        setRecognitionError(error?.name ?? 'start-failed')
+        setRecognitionStage('Falha ao iniciar')
+        setMessage('Falha ao iniciar reconhecimento: ' + (error?.message ?? 'erro'))
       }
     }
 
     function beginWaiting(round) {
       if (session !== sessionRef.current || round !== roundRef.current) return
-
-      changePhase('waiting')
-      setSecondsLeft(RESPONSE_TIME_MS / 1000)
-      const deadline = Date.now() + RESPONSE_TIME_MS
-
-      listenRef.current = () => startListening(round, deadline, true)
-
+      setCurrentPhase('waiting')
+      const deadline = Date.now() + RESPONSE_MS
+      setSecondsLeft(RESPONSE_MS / 1000)
+      manualListenRef.current = () => startRecognition(round, deadline)
       timersRef.current.countdown = setInterval(() => {
         if (session !== sessionRef.current || round !== roundRef.current) return
         setSecondsLeft(Math.max(0, Math.ceil((deadline - Date.now()) / 1000)))
       }, 250)
-
       timersRef.current.timeout = setTimeout(() => {
         if (session !== sessionRef.current || round !== roundRef.current) return
-        if (round === 1) askQuestion(2)
+        if (round === 1) ask(round + 1)
         else complete('unanswered')
-      }, RESPONSE_TIME_MS)
+      }, RESPONSE_MS)
 
-      if (microphoneReadyRef.current) {
-        setMessage('Preparando a escuta automática...')
+      if (readyRef.current) {
+        setRecognitionStage('Preparando microfone...')
+        // A medição independe do serviço externo de reconhecimento.
+        startInputMeter(round)
         timersRef.current.retry = setTimeout(() => {
           timersRef.current.retry = null
-          startListening(round, deadline)
-        }, 200)
+          startRecognition(round, deadline)
+        }, 350)
       } else {
-        setMessage('Microfone não preparado. Use os botões ou tente ativá-lo.')
+        setRecognitionStage('Microfone não autorizado')
+        setMessage('Escuta automática desativada. Autorize antes de iniciar o monitoramento.')
       }
     }
 
-    function askQuestion(round) {
+    function ask(round) {
       if (session !== sessionRef.current) return
-
       roundRef.current = round
-      clearRuntime()
-      listenRef.current = null
-      changePhase('speaking')
+      cleanup()
+      manualListenRef.current = null
+      setCurrentPhase('speaking')
       setAttempt(round)
       setSecondsLeft(0)
-      setMessage('Reproduzindo a pergunta gravada...')
-
+      setRecognitionStage('Aguardando fim da pergunta gravada')
+      setMessage('Reproduzindo áudio gravado...')
       const audio = new Audio(AUDIO_FILES[round])
-      audio.preload = 'auto'
       audioRef.current = audio
-      let finished = false
-
-      function finishPlayback() {
-        if (
-          finished ||
-          session !== sessionRef.current ||
-          round !== roundRef.current
-        ) {
-          return
-        }
-
-        finished = true
-
-        if (timersRef.current.audio !== null) {
+      let done = false
+      function finish() {
+        if (done || session !== sessionRef.current || round !== roundRef.current) return
+        done = true
+        if (timersRef.current.audio != null) {
           clearTimeout(timersRef.current.audio)
           timersRef.current.audio = null
         }
-
         beginWaiting(round)
       }
-
-      audio.onended = finishPlayback
+      audio.onended = finish
       audio.onerror = () => {
-        setMessage(
-          `Não foi possível tocar audio${round}.m4a. Confira public/audio/.`
-        )
-        finishPlayback()
+        setMessage(`Não encontrei audio${round}.m4a em public/audio/.`)
+        finish()
       }
-
       timersRef.current.audio = setTimeout(() => {
-        setMessage('O áudio demorou a terminar. Iniciando a escuta.')
         audio.pause()
-        finishPlayback()
+        finish()
       }, AUDIO_TIMEOUT_MS)
-
       audio.play().catch((error) => {
-        console.warn('Falha na reprodução do áudio:', error)
-        setMessage('O navegador bloqueou o áudio. Verifique o volume e a permissão de reprodução.')
-        finishPlayback()
+        setMessage('O navegador bloqueou a reprodução de áudio: ' + (error?.name ?? 'erro'))
+        finish()
       })
     }
 
-    askQuestion(1)
-  }, [changePhase, clearRuntime, complete])
+    ask(1)
+  }, [cleanup, complete, setCurrentPhase])
 
   const listen = useCallback(() => {
-    listenRef.current?.()
+    manualListenRef.current?.()
   }, [])
 
   useEffect(() => () => {
-    permissionRequestRef.current += 1
+    permissionRef.current += 1
     sessionRef.current += 1
-    clearRuntime()
-  }, [clearRuntime])
+    cleanup()
+  }, [cleanup])
 
   return {
-    phase,
-    attempt,
-    secondsLeft,
-    source,
-    message,
-    transcript,
-    isListening,
-    microphoneStatus,
-    start,
-    reset,
-    listen,
-    enableHandsFree,
-    disableHandsFree,
+    phase, attempt, secondsLeft, source, message, transcript, isListening,
+    recognitionStage, recognitionError, micLevel, microphoneDevice,
+    microphoneStatus, start, reset, listen,
+    enableHandsFree, disableHandsFree,
     answerSafe: () => complete('safe'),
     answerHelp: () => complete('help'),
   }
