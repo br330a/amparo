@@ -20,6 +20,7 @@ Protótipo experimental de acompanhamento visual para identificar **movimentos p
 - Duas perguntas gravadas em `.m4a`; tentativa de reconhecimento de respostas por voz, ou botões de confirmação.
 - Diagnóstico de permissão, entrada do microfone e evento do reconhecimento de fala.
 - Testes unitários com sequências sintéticas (não validados em quedas reais).
+- **Laboratório de vídeos:** análise local de clips rotulados, métricas VP/VN/FP/FN, primeira suspeita, rastreamento, tempo de inferência, relatório JSON e comparação com relatório de versão anterior.
 
 **Importante:** não é dispositivo médico ou sistema de emergência certificado. O protótipo pode gerar falsos alarmes e deixar de reconhecer quedas. **Não envia notificações reais nem aciona serviços de emergência.** Não faça quedas reais para testá-lo.
 
@@ -35,10 +36,16 @@ npm run dev
 Para validar:
 
 ```bash
-node --test src/utils/detectFall.test.js src/utils/interpretVoiceResponse.test.js
+npm test
 npm run lint
 npm run build
 ```
+
+## Laboratório de avaliação
+
+Abra a aba **Laboratório de vídeos**, selecione um vídeo local curto (MP4 ou WebM) e informe o que ocorre nele. O Amparo reproduz a análise com o **mesmo classificador e detector da câmera**, em amostras de aproximadamente 120 ms; nenhum vídeo é enviado ou gravado. Exportações contêm métricas derivadas e nomes dos arquivos, não pixels do vídeo. Para verificar mudanças futuras, importe um relatório de versão anterior e rode os mesmos arquivos.
+
+Leia [docs/AVALIACAO-QUEDAS.md](docs/AVALIACAO-QUEDAS.md) para cenários, métricas e limites. **Não provoque quedas físicas para teste.**
 
 ## Áudios
 
@@ -67,6 +74,11 @@ Os arquivos foram fornecidos para este protótipo. A interface não oferece sele
 - `src/hooks/useVoiceConfirmation.js`: áudio, permissões e reconhecimento.
 - `src/components/VoiceConfirmation.jsx`: interface e diagnóstico de voz.
 - `src/utils/interpretVoiceResponse.js`: interpretação local de textos transcritos.
+- `src/components/VideoEvaluation.jsx`: laboratório de análise de vídeos locais.
+- `src/hooks/useVideoEvaluation.js`: seleção, cancelamento e coleta dos resultados.
+- `src/utils/runVideoEvaluation.js`: inferência por quadros e reprodução do detector temporal.
+- `src/utils/evaluationMetrics.js`: métricas por vídeo e por conjunto.
+- `src/utils/compareEvaluations.js`: comparação de relatórios entre versões.
 
 ## Próximas entregas
 

@@ -32,3 +32,13 @@ Os itens acima resumem interações reais; **não são um log integral de todos 
 Evitar afirmar que o sistema detecta quedas reais com confiabilidade médica, notifica socorristas ou executa monitoramento permanente. Explicar riscos de privacidade, uso de serviços externos de reconhecimento de fala e limitações de um único ângulo de câmera.
 
 **Revisão:** 06/11/2026 — auditoria técnica e correções experimentais.
+
+## Etapa A — laboratório de testes reproduzíveis (09/11/2026)
+
+**Solicitação real de referência:** após identificar falsos positivos e falsos negativos, o grupo solicitou uma auditoria completa do ZIP e, em seguida, confirmou “beleza, vamos fazer”, referindo-se à recomendação de começar pelos testes reproduzíveis antes de continuar ajustando os limites da queda.
+
+**Resposta da ferramenta:** foi proposta e gerada uma aba de avaliação de vídeos locais, reutilizando `analyzePosture` e `createFallDetector`, com rótulos prévios do cenário, rastreamento, tempos de inferência, estados de queda, matriz de confusão, exportação JSON e comparação com um relatório anterior. O gerador também criou testes sintéticos para as métricas e para a execução sequencial da análise.
+
+**Validação realizada pelo assistente:** 44 testes Node.js passaram, incluindo os testes existentes da detecção e interpretação de voz. A execução de `npm ci` não foi concluída no ambiente da análise; por isso `npm run lint`, `npm run build` e a avaliação com vídeos reais precisam ser executados pelo grupo. Não foi verificada a acurácia de detecção em vídeos reais nem o comportamento do reconhecedor de voz no computador do grupo.
+
+**Crítica:** as métricas dependem do rótulo informado e de vídeos representativos. A mesma amostragem temporal não garante que o navegador decodificará exatamente o mesmo quadro em computadores diferentes. A construção do laboratório **não aumenta por si só a sensibilidade nem a precisão da detecção**, mas permite medir mudanças com maior disciplina.

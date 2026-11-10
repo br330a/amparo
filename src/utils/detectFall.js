@@ -26,6 +26,16 @@ const SETTINGS = {
   lowAngle3D: 62,
   lowCenterDrop: 0.12,
   lowShoulderDrop: 0.14,
+  // Deslocamento relativo ao comprimento aparente do tronco. Evita
+  // confirmar um simples reclinar por velocidade angular isolada.
+  minConfirmDropTorso2D: 0.55,
+  minConfirmShoulderTorso2D: 0.65,
+  deepDropTorso: 0.90,
+  // Queda quase vertical: a projeção 2D pode parecer "sentada" mesmo
+  // quando o eixo do corpo muda bruscamente na estimativa espacial.
+  verticalImpactAngle3D: 70,
+  verticalHoldAngle3D: 50,
+  verticalDropTorso: 0.20,
   lowHoldMs: 1100,
   maxVerifyMs: 5200,
   missingToleranceMs: 1300,
@@ -315,6 +325,13 @@ export function createFallDetector() {
           lowSince: null,
           lastLowAt: null,
           trigger,
+          // Só usa a trajetória espacial como sinal de queda vertical
+          // quando ela é abrupta e o tronco ainda estava pouco inclinado
+          // em 2D; a estimativa 3D não é um sensor de gravidade.
+          verticalImpact: rapidTilt3D &&
+            current.angle2D < 45 &&
+            current.angle3D >= SETTINGS.verticalImpactAngle3D &&
+            centerDrop / reference.scale >= SETTINGS.verticalDropTorso,
           recoverySamples: 0,
         }
         metrics.trigger = trigger
@@ -335,10 +352,17 @@ export function createFallDetector() {
     const reference = candidate.reference
     const drop = current.centerY - reference.centerY
     const shoulderDrop = current.shoulderY - reference.shoulderY
+    const dropTorso = drop / reference.scale
+    const shoulderDropTorso = shoulderDrop / reference.scale
+    const verticalLow = candidate.verticalImpact &&
+      current.angle3D != null &&
+      current.angle3D >= SETTINGS.verticalHoldAngle3D &&
+      dropTorso >= SETTINGS.verticalDropTorso
     const low = current.angle2D >= SETTINGS.lowAngle2D ||
       (current.angle3D != null && current.angle3D >= SETTINGS.lowAngle3D) ||
       drop >= SETTINGS.lowCenterDrop ||
-      shoulderDrop >= SETTINGS.lowShoulderDrop
+      shoulderDrop >= SETTINGS.lowShoulderDrop ||
+      verticalLow
 
     metrics = {
       ...metrics,
@@ -351,10 +375,12 @@ export function createFallDetector() {
 
     // Se voltou para altura e ângulo anteriores, não houve persistência.
     const recovered = current.upright && !low
-    // Não descarta uma possível queda só porque uma articulação instável
-    // classificou a pessoa caída como "sentada". Uma descida muito grande
-    // mantém a verificação em andamento.
-    const safelySeated = looksLikeControlledBend(current)
+    // Um rótulo "sentado" não prova recuperação após uma descida
+    // grande: em quedas a pose frequentemente parece sentada no chão.
+    // Mantém a proteção aos agachamentos genuínos sem ignorar o histórico.
+    const deepDrop = dropTorso >= SETTINGS.deepDropTorso
+    const safelySeated = looksLikeControlledBend(current) &&
+      !deepDrop && !verticalLow
 
     if (recovered || safelySeated) {
       candidate.recoverySamples += 1
@@ -388,6 +414,17 @@ export function createFallDetector() {
 
     if (candidate.lowSince != null &&
       timestamp - candidate.lowSince >= SETTINGS.lowHoldMs) {
+      // Uma inclinação 2D rápida seguida de horizontalidade pode ser
+      // simplesmente deitar na cama. Sem deslocamento corporal suficiente
+      // não a tratamos, por si só, como queda confirmada. Quedas frontais
+      // com descida e o perfil espacial/vertical seguem elegíveis.
+      const tiltOnlyWithoutDrop = candidate.trigger === 'Inclinação rápida 2D' &&
+        dropTorso < SETTINGS.minConfirmDropTorso2D &&
+        shoulderDropTorso < SETTINGS.minConfirmShoulderTorso2D
+      if (tiltOnlyWithoutDrop) {
+        clear('Inclinação sem descida corporal suficiente para confirmar queda')
+        return result(timestamp)
+      }
       state = 'suspeita'
       candidate.confirmedAt = new Date().toISOString()
       candidate.confirmedTimestamp = timestamp

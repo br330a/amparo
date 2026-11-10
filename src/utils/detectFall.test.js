@@ -256,7 +256,7 @@ test('movimento rápido com recuperação antes do intervalo não confirma', () 
   assert.equal(update(detector, frame(990, 10, 0.25, 0.50, 'Em pé')).state, 'normal')
 })
 
-test('perfil sensível: movimento intermediário de tronco inicia verificação e confirma', () => {
+test('inclinação sem deslocamento relevante não é confirmada como queda', () => {
   const detector = createFallDetector()
   baseline(detector)
   const first = update(detector, frame(600, 42, 0.31, 0.53))
@@ -266,7 +266,7 @@ test('perfil sensível: movimento intermediário de tronco inicia verificação 
   for (const time of [750, 900, 1050, 1200, 1350, 1500, 1650, 1800, 1950]) {
     result = update(detector, frame(time, 55, 0.37, 0.56, 'Deitado (estimativa)'))
   }
-  assert.equal(result.state, 'suspeita')
+  assert.equal(result.state, 'normal')
 })
 
 test('perfil intermediário: descida moderada isolada não confirma queda', () => {
@@ -369,6 +369,83 @@ test('inclinação horizontal forte ainda confirma suspeita mesmo com rótulo de
     result = detector.update({
       torsoAngle: 75, label: 'Agachado (estimativa)', upright: false, kneeAngles: [99, 105]
     }, pose(0.57, 0.69), time)
+  }
+  assert.equal(result.state, 'suspeita')
+})
+
+
+test('N10: reclinar gradualmente com pequena descida não dispara alerta', () => {
+  const detector = createFallDetector()
+  baseline(detector)
+  const reclining = [
+    frame(650, 20, 0.26, 0.51),
+    frame(850, 29, 0.27, 0.52),
+    frame(1050, 40, 0.28, 0.53),
+    frame(1250, 57, 0.29, 0.54),
+    frame(1450, 75, 0.31, 0.56, 'Deitado (estimativa)'),
+  ]
+  for (const item of reclining) {
+    assert.notEqual(update(detector, item).state, 'suspeita')
+  }
+  let result
+  for (let time = 1650; time <= 4200; time += 200) {
+    result = update(detector, frame(time, 83, 0.32, 0.57, 'Deitado (estimativa)'))
+    assert.notEqual(result.state, 'suspeita')
+  }
+  assert.equal(result.state, 'normal')
+})
+
+test('N11: reclinar rapidamente sem queda significativa do centro não dispara alerta', () => {
+  const detector = createFallDetector()
+  baseline(detector)
+  update(detector, frame(600, 20, 0.26, 0.51, 'Em pé'))
+  update(detector, frame(800, 39, 0.27, 0.52))
+  assert.equal(update(detector, frame(1000, 60, 0.28, 0.53)).state, 'verificando')
+  let result
+  for (let time = 1200; time <= 3600; time += 200) {
+    result = update(detector, frame(time, 87, 0.40, 0.58, 'Deitado (estimativa)'))
+    assert.notEqual(result.state, 'suspeita')
+  }
+  assert.equal(result.state, 'normal')
+})
+
+test('inclinação 2D forte mais descida expressiva segue confirmando queda', () => {
+  const detector = createFallDetector()
+  baseline(detector)
+  assert.equal(update(detector, frame(600, 64, 0.42, 0.64)).state, 'verificando')
+  let result
+  for (let time = 800; time <= 2200; time += 200) {
+    result = update(detector, frame(time, 78, 0.43, 0.66, 'Deitado (estimativa)'))
+  }
+  assert.equal(result.state, 'suspeita')
+})
+
+test('Q01: a postura sentada no chão não cancela descida muito grande', () => {
+  const detector = createFallDetector()
+  baseline(detector)
+  assert.equal(update(detector, frame(650, 47, 0.62, 0.75)).state, 'verificando')
+  let result
+  for (let time = 850; time <= 2400; time += 200) {
+    result = update(detector, frame(time, 27, 0.65, 0.79, 'Sentado (estimativa)'))
+  }
+  assert.equal(result.state, 'suspeita')
+})
+
+test('Q04: queda quase vertical com mudança espacial persistente pode confirmar', () => {
+  const detector = createFallDetector()
+  for (const time of [0, 120, 240, 360, 480, 600]) {
+    detector.update(frame(time, 10, 0.30, 0.50, 'Sentado (estimativa)').data,
+      pose(0.30, 0.50), time, worldPose(12))
+  }
+  let result = detector.update(frame(750, 34, 0.35, 0.56, 'Indeterminada').data,
+    pose(0.35, 0.56), 750, worldPose(81))
+  assert.equal(result.state, 'verificando')
+  assert.equal(result.trigger, 'Inclinação espacial 3D')
+  result = detector.update(frame(900, 61, 0.38, 0.58, 'Indeterminada').data,
+    pose(0.38, 0.58), 900, worldPose(85))
+  for (let time = 1050; time <= 2400; time += 150) {
+    result = detector.update(frame(time, 25, 0.36, 0.57, 'Sentado (estimativa)').data,
+      pose(0.36, 0.57), time, worldPose(56))
   }
   assert.equal(result.state, 'suspeita')
 })
