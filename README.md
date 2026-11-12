@@ -120,7 +120,7 @@ Cada navegador recebe uma sessão anônima própria. As políticas RLS limitam a
 
 ## 6. Deploy
 
-**Aplicação publicada (HTTPS):** a preencher após a publicação e validação pela equipe.
+**Aplicação publicada (HTTPS):** (https://amparo-bay.vercel.app/)
 
 **Repositório do projeto:** https://github.com/br330a/amparo (acesso conforme permissões da equipe).
 
