@@ -9,7 +9,7 @@ import VoiceConfirmation from './VoiceConfirmation'
 import { createEvent, updateEvent } from '../services/eventsApi.js'
 import { createFallEventRecorder } from '../services/fallEventRecorder.js'
 
-export default function PoseCamera() {
+export default function PoseCamera({ autoStart = false }) {
   const videoRef = useRef(null)
   const canvasRef = useRef(null)
   const streamRef = useRef(null)
@@ -99,7 +99,7 @@ export default function PoseCamera() {
     void eventRecorder.resolve(outcome)
   }, [eventRecorder])
 
-  async function startCamera() {
+  const startCamera = useCallback(async () => {
     if (loadingRef.current || streamRef.current) return
     loadingRef.current = true
     const session = ++sessionRef.current
@@ -119,13 +119,7 @@ export default function PoseCamera() {
         throw new Error('CAMERA_UNAVAILABLE')
       }
 
-      const detector = await createPoseDetector()
-      if (session !== sessionRef.current) {
-        detector.close()
-        return
-      }
-      detectorRef.current = detector
-
+      // Solicita a permissão antes de carregar o modelo, sem exigir outro clique.
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: false,
         video: {
@@ -140,6 +134,13 @@ export default function PoseCamera() {
         return
       }
       streamRef.current = stream
+
+      const detector = await createPoseDetector()
+      if (session !== sessionRef.current) {
+        detector.close()
+        return
+      }
+      detectorRef.current = detector
 
       const video = videoRef.current
       const canvas = canvasRef.current
@@ -288,7 +289,16 @@ export default function PoseCamera() {
     } finally {
       loadingRef.current = false
     }
-  }
+  }, [releaseResources, resetAnalysis, eventRecorder])
+
+  useEffect(() => {
+    if (!autoStart) return undefined
+
+    // O agendamento evita uma inicialização descartada pelo ciclo extra
+    // de montagem/limpeza do StrictMode durante o desenvolvimento.
+    const timer = window.setTimeout(() => { void startCamera() }, 0)
+    return () => window.clearTimeout(timer)
+  }, [autoStart, startCamera])
 
   const isActive = status === 'active'
   const isLoading = status === 'loading'
@@ -333,7 +343,7 @@ export default function PoseCamera() {
         {!isActive && (
           <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-slate-300">
             {isLoading
-              ? 'Carregando inteligência artificial...'
+              ? 'Preparando câmera e inteligência artificial...'
               : 'Câmera desligada'}
           </div>
         )}

@@ -3,7 +3,7 @@ import RecentEvents from '../components/dashboard/RecentEvents.jsx'
 import { useEvents } from '../hooks/useEvents.js'
 import { selectRecentEvents, summarizeDashboard } from '../utils/dashboardMetrics.js'
 
-export default function DashboardPage({ onNavigate }) {
+export default function DashboardPage({ onNavigate, onStartMonitoring }) {
   const { events, loaded, loading, error, refresh } = useEvents()
   const summary = summarizeDashboard(events)
   const recent = selectRecentEvents(events, 5)
@@ -25,7 +25,7 @@ export default function DashboardPage({ onNavigate }) {
           <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
             <button
               type="button"
-              onClick={() => onNavigate('camera')}
+              onClick={onStartMonitoring}
               className="min-h-12 rounded-lg bg-blue-500 px-5 py-3 text-sm font-bold text-white hover:bg-blue-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
             >
               Abrir monitoramento
