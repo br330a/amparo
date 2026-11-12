@@ -31,12 +31,13 @@ export default function EventCard({ event, disabled = false, onEdit, onDelete })
               {' · '}{eventSourceLabel(event.source)}
             </p>
           </div>
-          <div className="flex shrink-0 gap-2">
+          <div className="flex w-full shrink-0 gap-2 sm:w-auto">
             <button
               type="button"
               disabled={disabled}
               onClick={() => onEdit(event)}
-              className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 disabled:opacity-50"
+              aria-label={`Editar ${eventTypeLabel(event.event_type)} de ${formatEventDate(event.occurred_at)}`}
+              className="min-h-11 flex-1 rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 disabled:opacity-50"
             >
               Editar
             </button>
@@ -44,7 +45,8 @@ export default function EventCard({ event, disabled = false, onEdit, onDelete })
               type="button"
               disabled={disabled}
               onClick={() => onDelete(event)}
-              className="rounded-lg border border-red-200 px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 disabled:opacity-50"
+              aria-label={`Excluir ${eventTypeLabel(event.event_type)} de ${formatEventDate(event.occurred_at)}`}
+              className="min-h-11 flex-1 rounded-lg border border-red-200 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 disabled:opacity-50"
             >
               Excluir
             </button>

@@ -81,7 +81,7 @@ export default function HistoryPage() {
           type="button"
           onClick={openCreate}
           disabled={saving || Boolean(editor)}
-          className="shrink-0 rounded-lg bg-blue-700 px-4 py-3 text-sm font-semibold text-white hover:bg-blue-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 disabled:opacity-50"
+          className="min-h-12 w-full shrink-0 rounded-lg bg-blue-700 px-4 py-3 text-sm font-semibold text-white sm:w-auto hover:bg-blue-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 disabled:opacity-50"
         >
           + Novo teste manual
         </button>
@@ -147,7 +147,7 @@ export default function HistoryPage() {
           type="button"
           disabled={loading || saving}
           onClick={() => { setFeedback(''); void refresh() }}
-          className="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 disabled:opacity-50"
+          className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 disabled:opacity-50"
         >
           {loading ? 'Atualizando...' : 'Atualizar'}
         </button>

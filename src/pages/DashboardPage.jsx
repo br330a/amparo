@@ -11,29 +11,29 @@ export default function DashboardPage({ onNavigate }) {
 
   return (
     <div className="space-y-6">
-      <section className="relative overflow-hidden rounded-2xl bg-slate-900 px-6 py-7 text-white sm:px-8 sm:py-9" aria-labelledby="dashboard-title">
+      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-950 via-slate-900 to-blue-950 px-5 py-7 text-white sm:px-8 sm:py-9" aria-labelledby="dashboard-title">
         <div className="pointer-events-none absolute -right-12 -top-24 h-64 w-64 rounded-full border border-white/10 bg-blue-500/10" aria-hidden="true" />
         <div className="pointer-events-none absolute -bottom-28 right-24 h-56 w-56 rounded-full border border-white/10" aria-hidden="true" />
         <div className="relative z-10 max-w-2xl">
           <p className="text-xs font-bold uppercase tracking-[0.17em] text-blue-200">Visão geral</p>
           <h2 id="dashboard-title" className="mt-3 text-2xl font-bold tracking-tight sm:text-3xl">
-            Um olhar mais atento para cada movimento.
+            Mais clareza para acompanhar cada ocorrência.
           </h2>
           <p className="mt-3 max-w-xl text-sm leading-relaxed text-slate-200 sm:text-base">
             Consulte seus registros e acesse o reconhecimento corporal. O monitoramento só funciona quando a câmera está ativa na aba correspondente.
           </p>
-          <div className="mt-6 flex flex-wrap gap-3">
+          <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
             <button
               type="button"
               onClick={() => onNavigate('camera')}
-              className="rounded-lg bg-blue-500 px-4 py-3 text-sm font-bold text-white hover:bg-blue-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              className="min-h-12 rounded-lg bg-blue-500 px-5 py-3 text-sm font-bold text-white hover:bg-blue-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
             >
               Abrir monitoramento
             </button>
             <button
               type="button"
               onClick={() => onNavigate('history')}
-              className="rounded-lg border border-slate-500 px-4 py-3 text-sm font-semibold text-white hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              className="min-h-12 rounded-lg border border-slate-500 px-5 py-3 text-sm font-semibold text-white hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
             >
               Consultar histórico
             </button>
@@ -51,7 +51,7 @@ export default function DashboardPage({ onNavigate }) {
             type="button"
             disabled={loading}
             onClick={() => { void refresh() }}
-            className="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+            className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {loading ? 'Atualizando...' : 'Atualizar dados'}
           </button>

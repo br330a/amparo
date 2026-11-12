@@ -23,7 +23,7 @@ export default function RecentEvents({ events, loaded, loading, error, onOpenHis
         <button
           type="button"
           onClick={onOpenHistory}
-          className="rounded-lg px-3 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+          className="min-h-11 rounded-lg px-3 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
         >
           Abrir histórico
         </button>
@@ -42,12 +42,12 @@ export default function RecentEvents({ events, loaded, loading, error, onOpenHis
           <p className="font-semibold text-slate-800">Nenhum evento registrado</p>
           <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-slate-600">
             Quando houver registros de teste no Histórico, eles aparecerão aqui.
-            A integração automática com a câmera será feita na próxima etapa.
+            Suspeitas identificadas durante o monitoramento também podem aparecer aqui.
           </p>
           <button
             type="button"
             onClick={onOpenHistory}
-            className="mt-4 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+            className="mt-4 min-h-11 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
           >
             Abrir histórico
           </button>
