@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useVoiceConfirmation } from '../hooks/useVoiceConfirmation'
 
-export default function VoiceConfirmation({ cameraActive, fallState, onDismissFall }) {
+export default function VoiceConfirmation({ cameraActive, fallState, onDismissFall, onFallOutcome }) {
   const {
     phase, attempt, secondsLeft, source, message, transcript,
     isListening, recognitionStage, recognitionError, micLevel,
@@ -11,10 +11,13 @@ export default function VoiceConfirmation({ cameraActive, fallState, onDismissFa
 
   const handledFallRef = useRef(false)
   const onDismissRef = useRef(onDismissFall)
+  const onOutcomeRef = useRef(onFallOutcome)
+  const reportedOutcomeRef = useRef(false)
 
   useEffect(() => {
     onDismissRef.current = onDismissFall
-  }, [onDismissFall])
+    onOutcomeRef.current = onFallOutcome
+  }, [onDismissFall, onFallOutcome])
 
   useEffect(() => {
     if (!cameraActive || fallState !== 'suspeita') {
@@ -23,7 +26,7 @@ export default function VoiceConfirmation({ cameraActive, fallState, onDismissFa
     }
     if (!handledFallRef.current) {
       handledFallRef.current = true
-      start('fall', () => onDismissRef.current?.())
+      start('fall', () => onDismissRef.current?.('safe'))
     }
   }, [cameraActive, fallState, start])
 
@@ -34,6 +37,16 @@ export default function VoiceConfirmation({ cameraActive, fallState, onDismissFa
       reset()
     }
   }, [cameraActive, fallState, source, phase, reset])
+
+  useEffect(() => {
+    if (source !== 'fall' || !['safe', 'help', 'unanswered'].includes(phase)) {
+      reportedOutcomeRef.current = false
+      return
+    }
+    if (reportedOutcomeRef.current) return
+    reportedOutcomeRef.current = true
+    onOutcomeRef.current?.(phase)
+  }, [source, phase])
 
   const inProgress = phase === 'speaking' || phase === 'waiting'
   const ready = microphoneStatus === 'ready'

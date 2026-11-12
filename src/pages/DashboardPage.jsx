@@ -82,7 +82,7 @@ export default function DashboardPage({ onNavigate }) {
           <p className="text-xs font-bold uppercase tracking-wider text-blue-700">Sobre o Amparo</p>
           <h3 id="dashboard-about-title" className="mt-3 text-lg font-semibold text-slate-900">Protótipo acadêmico</h3>
           <p className="mt-3 text-sm leading-relaxed text-slate-700">
-            A câmera analisa posturas e movimentos no navegador. O histórico registra, por enquanto, eventos de teste manuais; a conexão automática com as suspeitas da câmera será implementada depois.
+            A câmera analisa posturas e movimentos no navegador. O histórico registra tanto testes manuais quanto suspeitas confirmadas pelo detector. As respostas por voz são associadas ao evento registrado, sem envio de alertas reais.
           </p>
           <div className="mt-5 border-t border-blue-100 pt-4">
             <p className="text-sm font-semibold text-slate-900">Importante</p>

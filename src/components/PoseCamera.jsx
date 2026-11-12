@@ -6,6 +6,8 @@ import { analyzePosture } from '../utils/classifyPosture'
 import { createWalkingDetector } from '../utils/detectWalking'
 import { createFallDetector } from '../utils/detectFall'
 import VoiceConfirmation from './VoiceConfirmation'
+import { createEvent, updateEvent } from '../services/eventsApi.js'
+import { createFallEventRecorder } from '../services/fallEventRecorder.js'
 
 export default function PoseCamera() {
   const videoRef = useRef(null)
@@ -28,6 +30,10 @@ export default function PoseCamera() {
   const [fallInfo, setFallInfo] = useState(null)
   const [metrics, setMetrics] = useState(null)
   const [error, setError] = useState('')
+  const [recordingStatus, setRecordingStatus] = useState({ kind: 'idle', message: '' })
+  const [eventRecorder] = useState(() => createFallEventRecorder({ createEvent, updateEvent }))
+
+  useEffect(() => eventRecorder.subscribe(setRecordingStatus), [eventRecorder])
 
   const releaseResources = useCallback(() => {
     if (animationRef.current !== null) {
@@ -57,7 +63,8 @@ export default function PoseCamera() {
     postureHistoryRef.current = []
     walkingDetectorRef.current.reset()
     fallDetectorRef.current.reset()
-  }, [])
+    eventRecorder.resetTracking()
+  }, [eventRecorder])
 
   useEffect(() => {
     return () => {
@@ -82,10 +89,15 @@ export default function PoseCamera() {
     setError('')
   }
 
-  function dismissFall() {
+  function dismissFall(reason = 'dismissed') {
+    void eventRecorder.resolve(reason === 'safe' ? 'safe' : 'dismissed')
     const result = fallDetectorRef.current.dismiss(performance.now())
     setFallInfo(result)
   }
+
+  const handleVoiceOutcome = useCallback((outcome) => {
+    void eventRecorder.resolve(outcome)
+  }, [eventRecorder])
 
   async function startCamera() {
     if (loadingRef.current || streamRef.current) return
@@ -187,6 +199,7 @@ export default function PoseCamera() {
                 setPosture('Indeterminada')
                 setIsWalking(false)
                 setWalkingInfo(null)
+                eventRecorder.track(fallResult)
                 setFallInfo(fallResult)
                 setMetrics(null)
               } else {
@@ -219,6 +232,7 @@ export default function PoseCamera() {
                 const fallResult = fallDetectorRef.current.update(
                   analysis, landmarks, timestamp, worldLandmarks
                 )
+                eventRecorder.track(fallResult)
                 setFallInfo(fallResult)
 
                 setMetrics({
@@ -408,7 +422,7 @@ export default function PoseCamera() {
             </p>
             <button
               type="button"
-              onClick={dismissFall}
+              onClick={() => dismissFall('dismissed')}
               className="mt-4 rounded-lg bg-red-700 px-5 py-3 font-medium text-white hover:bg-red-800"
             >
               Descartar suspeita
@@ -417,10 +431,22 @@ export default function PoseCamera() {
         )}
       </div>
 
+      {recordingStatus.kind !== 'idle' && (
+        <p
+          role={recordingStatus.kind === 'error' ? 'alert' : 'status'}
+          className={recordingStatus.kind === 'error'
+            ? 'rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800'
+            : 'rounded-lg border border-blue-100 bg-blue-50 px-4 py-3 text-sm text-blue-900'}
+        >
+          {recordingStatus.message}
+        </p>
+      )}
+
       <VoiceConfirmation
         cameraActive={isActive}
         fallState={fallState}
         onDismissFall={dismissFall}
+        onFallOutcome={handleVoiceOutcome}
       />
 
       {isActive && metrics && (
