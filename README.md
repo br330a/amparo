@@ -112,7 +112,7 @@ Cada navegador recebe uma sessão anônima própria. As políticas RLS limitam a
 
 1. Abra **Histórico**, cadastre um **teste manual**, edite o status e a descrição, use a busca/filtro e exclua o registro.
 2. Abra **Visão geral** e confira a atualização dos indicadores após os testes do Histórico.
-3. Abra **Monitoramento**, autorize a câmera e observe o reconhecimento de postura. A análise para ao sair da área ou encerrar a câmera.
+3. Na **Visão geral**, clique em **Abrir monitoramento** para entrar na área de câmera e iniciar a captura com um único clique (o navegador solicitará permissão, se necessário). O botão manual de iniciar continua disponível. A análise para ao sair da área ou encerrar a câmera.
 4. Use a opção de **simulação do protocolo de voz** ou uma situação segura de demonstração; confira a ocorrência no Histórico, sem provocar quedas reais.
 5. Abra **Laboratório**, importe vídeos locais autorizados e exporte a avaliação em JSON. A interpretação de VP/VN/FP/FN/INC depende da rotulagem e da duração dos vídeos.
 
@@ -120,7 +120,7 @@ Cada navegador recebe uma sessão anônima própria. As políticas RLS limitam a
 
 ## 6. Deploy
 
-**Aplicação publicada (HTTPS):** (https://amparo-bay.vercel.app/)
+**Aplicação publicada (HTTPS):** https://amparo-bay.vercel.app/
 
 **Repositório do projeto:** https://github.com/br330a/amparo (acesso conforme permissões da equipe).
 
@@ -129,7 +129,7 @@ Para publicar com **Vercel**:
 1. Envie a branch validada para `main` no GitHub e importe o repositório em um projeto Vercel (framework **Vite**).
 2. Configure no painel da Vercel as mesmas variáveis `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` com os **valores reais**, para os ambientes que serão usados. O Vite incorpora as variáveis `VITE_*` no build: use apenas dados publicáveis.
 3. Faça o deploy/redeploy, acesse a URL `https://...vercel.app` e valide o carregamento da aplicação, o CRUD, a câmera e o protocolo de voz.
-4. Cole o link HTTPS nesta seção e confira que o GitHub e o ZIP enviados nas duas disciplinas correspondem à mesma versão.
+4. Após o deploy, confirme que a URL publicada indicada acima funciona e que o GitHub e o ZIP enviados nas duas disciplinas correspondem à mesma versão.
 
 Por ser uma demonstração com contas anônimas, antes de divulgação ampla avalie limitação de abuso de cadastros e configuração de proteção anti-bot no Supabase. O sistema não foi projetado para armazenar dados sensíveis de terceiros.
 
@@ -146,6 +146,6 @@ Por ser uma demonstração com contas anônimas, antes de divulgação ampla ava
 
 Esta base de código é usada em **Front-end Design** e **Web Development**, com submissões **separadas** conforme o enunciado da FIAP. Antes de entregar, conferir: histórico de pelo menos 15 commits significativos, acesso de escrita dos professores ao repositório privado, URL do deploy HTTPS, README e `AI.md` atualizados, testes/lint/build e ZIP do código **sem** `node_modules`, `dist` nem `.env.local`.
 
-**Pendências acadêmicas que não podem ser presumidas pelo código:** substituir o marcador de **cidade/UF e bairro de referência** da Ficha CitizenTech pelo local escolhido pela equipe, acrescentar evidências reais de conversa com público afetado caso a equipe as possua, alinhar as outras cinco entregas da GS e confirmar acessos/submissões no Teams.
+**Conferências antes da submissão:** a Ficha CitizenTech utiliza **São Paulo – SP, Vila Mariana** como cenário acadêmico proposto, sem alegar implantação ou pesquisa de campo. Confirmar que os professores aceitaram os convites e possuem acesso de escrita ao GitHub privado; verificar o ZIP final e realizar a entrega separada em Front-end Design e Web Development no Teams. Alinhar as outras cinco disciplinas à mesma proposta. Incluir evidências de pesquisa com o público-alvo apenas se realmente existirem.
 
 Veja `AI.md` para o registro de uso de IA e `docs/AVALIACAO-QUEDAS.md` para o protocolo de avaliação experimental.

@@ -2,7 +2,7 @@
 
 **Projeto:** Amparo — FIAP Global Solution 2026.2 (CitizenTech)  
 **Equipe:** Bruno Gonçalves Minitti (RM 571981), Nicolas Gomes de Almeida (RM 573079) e Lucas Ferreira Rodrigues Silva (RM 569742).  
-**Última revisão deste documento:** 11/11/2026.
+**Última revisão deste documento:** 12/11/2026.
 
 ## 1. Ferramentas utilizadas e limites
 
@@ -76,6 +76,18 @@ Os prompts entre aspas nesta seção são **trechos literais das mensagens do gr
 
 **Validação e crítica:** o serviço tem testes automatizados para corrida entre gravação e resposta, duplicidade de eventos e tratamentos de resultado. Um registro marcado `verificado` não representa um contato de emergência acionado.
 
+### Interação F — abrir o monitoramento com um clique
+
+**Prompt da equipe:**
+> “beleza, vamos fazer essa alteração, vamos criar uma nova branch para essas ultimas alterações e dar os commits necessários”
+
+**Trecho da resposta da IA:**
+> “Preparei a alteração! Vamos fazer uma nova branch e dois commits finais: um para iniciar a câmera automaticamente e outro para atualizar o README com a URL da Vercel.”
+
+**Como foi utilizada:** ajuste de `src/pages/HomePage.jsx`, `src/pages/DashboardPage.jsx` e `src/components/PoseCamera.jsx` para que o botão **Abrir monitoramento**, no dashboard, solicite o início da câmera ao navegar, preservando o controle manual e a parada da captura. A ativação não acontece ao simplesmente abrir o site.
+
+**Validação e crítica:** a equipe relatou ter validado a mudança no navegador e publicado a versão na Vercel. A permissão de câmera continua sob controle do navegador e pode ser negada pelo usuário.
+
 ## 3. Evolução técnica e critérios de validação
 
 - **Protótipo corporal:** MediaPipe + regras para postura, caminhada e detecção temporal de possíveis quedas.
@@ -84,9 +96,9 @@ Os prompts entre aspas nesta seção são **trechos literais das mensagens do gr
 - **Persistência:** SDK do Supabase com sessão anônima, migração SQL e RLS; CRUD isolado em serviço testável.
 - **React:** hook `useEvents`, componentes reutilizáveis, dashboard e histórico.
 - **Fluxo integrado:** câmera grava evento de suspeita e resposta de voz/ação atualiza status, mantendo aviso de que não há notificações reais.
-- **Acessibilidade:** melhoria dos rótulos, controles clicáveis e navegação responsiva.
+- **Acessibilidade e navegação:** melhoria dos rótulos, controles clicáveis, navegação responsiva e início da câmera pelo botão do dashboard, com permissão controlada pelo navegador.
 
-O último conjunto reconstruído do projeto foi executado com **109 testes Node.js passando** após a etapa de integração e revisão visual. `npm run lint`, `npm run build`, testes no navegador, integração real e deploy precisam ser conferidos na instalação final da equipe; resultados de uma revisão anterior não substituem essa conferência. O grupo informou ter validado os commits anteriores no VS Code e no navegador. Não há, neste documento, alegação de execução de testes clínicos, pesquisa de campo ou envio real de alertas.
+Na revisão do ZIP final, foram executados **109 testes Node.js**, todos aprovados. A equipe também relatou validações locais de lint/build e testes no navegador. O site foi publicado em **https://amparo-bay.vercel.app/**; a equipe confirmou em produção a persistência de um evento de teste, o funcionamento da câmera e o registro de uma suspeita no Histórico. Essas verificações demonstram o funcionamento do protótipo nos cenários experimentados, mas **não** constituem validação clínica, garantia de detecção de quedas reais ou comprovação de envio de alertas externos.
 
 ## 4. Decisões humanas e análise crítica
 
@@ -100,10 +112,11 @@ O último conjunto reconstruído do projeto foi executado com **109 testes Node.
 4. O deploy público requer configuração correta das variáveis `VITE_*` e da segurança do Supabase. Nenhuma chave secreta deve ir para o cliente.
 5. A IA auxiliou na geração de código, mas **não substitui engenharia, testes ou responsabilidade pela interpretação dos resultados**.
 
-## 5. Transparência sobre o que ainda depende da equipe
+## 5. Situação da entrega e pontos de atenção
 
-- Colocar a URL real do deploy em `README.md` após sua publicação e teste.
-- Conferir contagem e qualidade dos commits pelo histórico Git real, além das permissões dos professores.
-- Registrar a cidade/bairro e pesquisa com o público-alvo **somente se houver dados reais**.
-- Verificar alinhamento com os trabalhos de Python, Edge, Matemática, Software Design e Storytelling; este documento se refere principalmente ao aplicativo React.
-- Não registrar aqui como concluídos testes ou entregas que ainda não ocorreram.
+- **Deploy:** publicado em `https://amparo-bay.vercel.app/`, com testes básicos de funcionamento relatados pela equipe.
+- **Ficha CitizenTech:** **São Paulo – SP, Vila Mariana** é o cenário de aplicação **proposto** no README, não um local onde o Amparo tenha sido implantado. Nenhuma pesquisa de campo é alegada; acrescentar evidências apenas se houver pesquisa real.
+- **GitHub:** a equipe informou ter superado o mínimo de 15 commits e enviado convites aos professores; ainda é necessário confirmar a aceitação e o acesso de escrita ao repositório privado.
+- **Entrega:** gerar o ZIP definitivo da `main` e realizar as submissões **separadamente** para Front-end Design e Web Development no Teams. A submissão ainda não é declarada concluída neste documento.
+- **Integração das disciplinas:** conferir a coerência com Python, Edge, Matemática, Software Design e Storytelling. Este documento se refere principalmente ao aplicativo React.
+- **Limites:** não atribuir ao protótipo validação clínica, pesquisa comunitária não realizada ou acionamento real de familiares/emergências.
