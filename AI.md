@@ -1,44 +1,109 @@
-# Uso de Inteligência Artificial — Amparo
+# AI.md — Registro do uso de inteligência artificial no Amparo
 
-## Ferramentas e finalidades
+**Projeto:** Amparo — FIAP Global Solution 2026.2 (CitizenTech)  
+**Equipe:** Bruno Gonçalves Minitti (RM 571981), Nicolas Gomes de Almeida (RM 573079) e Lucas Ferreira Rodrigues Silva (RM 569742).  
+**Última revisão deste documento:** 11/11/2026.
 
-**ChatGPT (OpenAI):** apoio ao planejamento da arquitetura React/Vite/Tailwind, implementação iterativa da câmera MediaPipe, classificação por regras, análise temporal de caminhada e suspeita de queda, fluxo de confirmação por voz e geração de testes sintéticos. O código foi revisado e testado em conjunto com a equipe, sem tratar sugestões da IA como validação científica.
+## 1. Ferramentas utilizadas e limites
 
-**MediaPipe Pose Landmarker (Google):** modelo pré-treinado executado no navegador para estimar landmarks corporais 2D e 3D. Ele **não é um classificador de quedas**: a decisão de possível queda é uma heurística adicional implementada pela aplicação.
+| Ferramenta | Finalidade no projeto | Limite e responsabilidade |
+| --- | --- | --- |
+| **ChatGPT (OpenAI)** | Planejamento, revisão de requisitos, propostas de arquitetura, patches de código, testes automatizados, identificação de erros e documentação. | Sugestões e código gerado precisam de revisão da equipe, execução dos testes e validação humana. |
+| **MediaPipe Pose Landmarker (Google)** | Modelo pré-treinado que estima landmarks do corpo em vídeo. | **Não classifica quedas por si só**; o Amparo usa regras temporais próprias para isso. |
+| **Amazon Polly (AWS)** | Ferramenta de geração dos arquivos curtos de fala utilizados localmente no protótipo, conforme relatado no desenvolvimento. | Não é chamado em tempo real no frontend; os áudios são reproduzidos de `public/audio/`. |
 
-**Amazon Polly (AWS), conforme uso relatado pela equipe:** geração dos dois arquivos de fala curtos incorporados ao projeto em `public/audio`. A aplicação reproduz os arquivos locais, sem chamar o Polly em tempo real.
+O laboratório de vídeos, Supabase, React e Vite **não são ferramentas de IA generativa**; são, respectivamente, recurso de teste, backend externo, biblioteca de interface e ferramenta de build.
 
-## Interações representativas com a IA generativa
+## 2. Exemplos verificáveis de prompts e respostas
 
-1. Como iniciar um projeto React com Vite e Tailwind e organizar componentes, hooks, serviços e utilitários?
-2. Como usar a webcam com MediaPipe Pose Landmarker em modo VIDEO e desenhar articulações em um canvas, sem armazenar vídeo?
-3. Como distinguir posturas comuns e caminhada com deslocamento aparente em vez de apenas movimento das pernas?
-4. Como detectar possíveis quedas analisando movimento temporal, evitar alertas por deitar lentamente e fornecer métricas de diagnóstico?
-5. Como integrar duas perguntas curtas gravadas, reconhecimento de voz opcional, botões de confirmação, temporizadores e tratamento de permissões?
-6. Como verificar erros reais a partir de um ZIP do projeto e produzir testes reprodutíveis?
+Os prompts entre aspas nesta seção são **trechos literais das mensagens do grupo no ChatGPT**. Os textos de resposta são **trechos literais curtos** de respostas recebidas; não são transcrições integrais. Os patches foram recebidos e aplicados em etapas. As decisões e testes finais foram feitos pelo grupo no projeto local.
 
-Os itens acima resumem interações reais; **não são um log integral de todos os prompts**. Se a disciplina exigir o registro exato de prompts, adicionar o histórico autorizado pela equipe antes da entrega.
+### Interação A — melhoria da detecção
 
-## Validação e análise crítica
+**Prompt da equipe:**
+> “faça as alterações necessárias para melhorar a detecção e pronto, acho que podemos parar por aqui nesse aperfeiçoamento e seguimos com os proximos passos e requisitos do trabalho principalmente”
 
-- Foram elaborados testes unitários sintéticos em `src/utils/detectFall.test.js` e `src/utils/interpretVoiceResponse.test.js`.
-- Cenários sintéticos abrangem postura inicialmente deitada, descida rápida frontal, inclinação 3D, recuperação após movimento rápido, lentidão da transição, perda de rastreamento, respostas positivas e pedidos de ajuda.
-- Testes sintéticos **não medem taxa de acerto com pessoas reais**. A eficiência da detecção requer um conjunto anotado de vídeos e testes seguros.
-- O `SpeechRecognition` pode falhar por serviço, idioma, rede e permissão mesmo quando o microfone físico funciona. A versão revisada expõe indicadores para localizar a falha.
-- Critérios e constantes são experimentais, ajustados para sensibilidade maior, com risco de falsos positivos.
+**Trecho da resposta da IA:**
+> “Concluí a última rodada de melhorias na detecção de quedas do Amparo.”
 
-## Cuidados
+**Como foi utilizada:** refinamento das decisões da máquina de estados, incluindo diferenciação entre deitar e queda e tratamento de mudanças verticais, com testes sintéticos adicionais. Arquivos principais: `src/utils/detectFall.js`, `src/utils/detectFall.test.js`, `src/utils/evaluationMetrics.js` e teste correspondente. O grupo encerrou a etapa de ajustes de sensibilidade para priorizar requisitos acadêmicos.
 
-Evitar afirmar que o sistema detecta quedas reais com confiabilidade médica, notifica socorristas ou executa monitoramento permanente. Explicar riscos de privacidade, uso de serviços externos de reconhecimento de fala e limitações de um único ângulo de câmera.
+**Validação e crítica:** testes sintéticos do Node.js e comparação em laboratório; houve falsos positivos ao deitar e resultados inconclusivos em vídeos curtos. Não afirmar precisão real a partir desses testes.
 
-**Revisão:** 06/11/2026 — auditoria técnica e correções experimentais.
+### Interação B — auditoria de requisitos acadêmicos
 
-## Etapa A — laboratório de testes reproduzíveis (09/11/2026)
+**Prompt da equipe:**
+> “ok, analise abosulutamente tudo oq falta de acordo com o ultimo zip que te amndei e as alterações que fizemos depois e os requisitos do trabalho, analise tudo e me diga oq fazer.. oq alterar..”
 
-**Solicitação real de referência:** após identificar falsos positivos e falsos negativos, o grupo solicitou uma auditoria completa do ZIP e, em seguida, confirmou “beleza, vamos fazer”, referindo-se à recomendação de começar pelos testes reproduzíveis antes de continuar ajustando os limites da queda.
+**Trecho da resposta da IA:**
+> “A conclusão principal é: o reconhecimento corporal já constitui um protótipo funcional, mas a aplicação ainda não atende a todos os requisitos obrigatórios de Front-end Design e Web Development.”
 
-**Resposta da ferramenta:** foi proposta e gerada uma aba de avaliação de vídeos locais, reutilizando `analyzePosture` e `createFallDetector`, com rótulos prévios do cenário, rastreamento, tempos de inferência, estados de queda, matriz de confusão, exportação JSON e comparação com um relatório anterior. O gerador também criou testes sintéticos para as métricas e para a execução sequencial da análise.
+**Como foi utilizada:** identificação de prioridades — CRUD externo, oito componentes, hooks, dashboard, histórico, documentação e deploy. Evitou uma reescrita do detector. A equipe conferiu as exigências e separou os commits por funcionalidades.
 
-**Validação realizada pelo assistente:** 44 testes Node.js passaram, incluindo os testes existentes da detecção e interpretação de voz. A execução de `npm ci` não foi concluída no ambiente da análise; por isso `npm run lint`, `npm run build` e a avaliação com vídeos reais precisam ser executados pelo grupo. Não foi verificada a acurácia de detecção em vídeos reais nem o comportamento do reconhecedor de voz no computador do grupo.
+### Interação C — persistência via API externa
 
-**Crítica:** as métricas dependem do rótulo informado e de vídeos representativos. A mesma amostragem temporal não garante que o navegador decodificará exatamente o mesmo quadro em computadores diferentes. A construção do laboratório **não aumenta por si só a sensibilidade nem a precisão da detecção**, mas permite medir mudanças com maior disciplina.
+**Prompt da equipe:**
+> “perfeito, vamos seguir”
+
+**Trecho da resposta da IA (etapa de CRUD):**
+> “Preparei as alterações. Agora o Amparo terá as quatro operações de banco de dados: **criar, consultar, atualizar e excluir eventos**.”
+
+**Como foi utilizada:** criação de `src/services/eventsService.js`, `src/services/eventsApi.js` e testes, conectando a tabela `monitoring_events` do Supabase. O usuário validou no navegador a criação, leitura, atualização e exclusão de evento fictício. A autenticação anônima e as políticas RLS foram configuradas no painel e no SQL Editor, sem inserir chaves secretas no repositório.
+
+**Validação e crítica:** além dos testes unitários por injeção de dependência, a equipe executou o CRUD real com uma sessão anônima. Isso comprova uma integração de demonstração, **não** uma solução pronta para operar dados médicos.
+
+### Interação D — dashboard e histórico
+
+**Prompt da equipe:**
+> “feito! tudo certo”
+
+**Trecho da resposta da IA:**
+> “Preparei a implementação do Dashboard, integrado ao Supabase e ao Histórico que já fizemos.”
+
+**Como foi utilizada:** componentes para indicadores e eventos recentes, navegação entre áreas e consumo de `useEvents`. Em outra etapa foi construída a tela de Histórico, com busca, filtros, formulário e confirmação de exclusão. Arquivos: `src/pages/DashboardPage.jsx`, `src/pages/HistoryPage.jsx`, `src/components/dashboard/`, `src/components/events/` e `src/hooks/useEvents.js`.
+
+**Validação e crítica:** a equipe confirmou a execução do CRUD na interface e os resultados dos testes. Os indicadores consideram até 100 registros carregados e não representam estatísticas populacionais ou total absoluto do banco.
+
+### Interação E — ligação da detecção ao registro de eventos
+
+**Prompt da equipe:**
+> “feito!”
+
+**Trecho da resposta da IA:**
+> “Preparei as alterações para que o Amparo registre automaticamente uma suspeita de queda no Supabase e atualize o evento conforme a resposta da pessoa.”
+
+**Como foi utilizada:** criação de `src/services/fallEventRecorder.js`, testes e integração em `PoseCamera.jsx`/`VoiceConfirmation.jsx`, garantindo no fluxo testado um registro por entrada no estado de suspeita e atualização posterior do status.
+
+**Validação e crítica:** o serviço tem testes automatizados para corrida entre gravação e resposta, duplicidade de eventos e tratamentos de resultado. Um registro marcado `verificado` não representa um contato de emergência acionado.
+
+## 3. Evolução técnica e critérios de validação
+
+- **Protótipo corporal:** MediaPipe + regras para postura, caminhada e detecção temporal de possíveis quedas.
+- **Laboratório inicial e V2:** vídeos locais, coleta de indicadores, comparação em JSON, processamento em reprodução contínua e sinalização de verificações inconclusivas. O processamento de vídeos não é uma prova de confiabilidade clínica.
+- **Detector V3:** revisão de evidências de descida e transição, com testes de cenários de deitar, agachar e quedas simuladas.
+- **Persistência:** SDK do Supabase com sessão anônima, migração SQL e RLS; CRUD isolado em serviço testável.
+- **React:** hook `useEvents`, componentes reutilizáveis, dashboard e histórico.
+- **Fluxo integrado:** câmera grava evento de suspeita e resposta de voz/ação atualiza status, mantendo aviso de que não há notificações reais.
+- **Acessibilidade:** melhoria dos rótulos, controles clicáveis e navegação responsiva.
+
+O último conjunto reconstruído do projeto foi executado com **109 testes Node.js passando** após a etapa de integração e revisão visual. `npm run lint`, `npm run build`, testes no navegador, integração real e deploy precisam ser conferidos na instalação final da equipe; resultados de uma revisão anterior não substituem essa conferência. O grupo informou ter validado os commits anteriores no VS Code e no navegador. Não há, neste documento, alegação de execução de testes clínicos, pesquisa de campo ou envio real de alertas.
+
+## 4. Decisões humanas e análise crítica
+
+**Decisões de escopo da equipe:** manter JavaScript/React + MediaPipe, terminar o detector como protótipo experimental, usar Supabase para demonstrar CRUD real e registrar eventos em vez de construir uma plataforma de notificações de emergência. A equipe definiu a abordagem de câmera sem vestível e manteve os vídeos de teste locais.
+
+**Riscos e limitações observados:**
+
+1. Posturas deitar/agachar podem parecer quedas; quedas com oclusão podem não ser reconhecidas; vídeos encerrados cedo podem ser inconclusivos.
+2. O reconhecimento de voz depende de navegador, permissão e eventualmente de infraestrutura externa.
+3. Uma sessão anônima não garante recuperação do histórico após limpar os dados do navegador ou trocar de dispositivo.
+4. O deploy público requer configuração correta das variáveis `VITE_*` e da segurança do Supabase. Nenhuma chave secreta deve ir para o cliente.
+5. A IA auxiliou na geração de código, mas **não substitui engenharia, testes ou responsabilidade pela interpretação dos resultados**.
+
+## 5. Transparência sobre o que ainda depende da equipe
+
+- Colocar a URL real do deploy em `README.md` após sua publicação e teste.
+- Conferir contagem e qualidade dos commits pelo histórico Git real, além das permissões dos professores.
+- Registrar a cidade/bairro e pesquisa com o público-alvo **somente se houver dados reais**.
+- Verificar alinhamento com os trabalhos de Python, Edge, Matemática, Software Design e Storytelling; este documento se refere principalmente ao aplicativo React.
+- Não registrar aqui como concluídos testes ou entregas que ainda não ocorreram.

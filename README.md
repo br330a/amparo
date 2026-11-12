@@ -1,87 +1,151 @@
-# Amparo — CitizenTech | FIAP Global Solution 2026.2
+# Amparo — Global Solution FIAP 2026.2 | CitizenTech
 
-Protótipo experimental de acompanhamento visual para identificar **movimentos potencialmente compatíveis com uma queda**, solicitar confirmação da pessoa por voz e simular um fluxo de assistência.
+Protótipo acadêmico de acompanhamento corporal por câmera que identifica **movimentos potencialmente compatíveis com quedas**, solicita confirmação por voz e mantém um **histórico de ocorrências**. Desenvolvido para a Global Solution 2026.2 do primeiro ano de Engenharia de Software da FIAP.
 
-## Ficha CitizenTech
+> **Aviso:** o Amparo **não é um dispositivo médico, sistema de segurança certificado ou serviço de emergência**. Pode gerar falsos positivos e deixar de detectar quedas. **Não envia SMS, mensagens ou chamadas reais** a familiares ou ao resgate. Não deve ser usado como única forma de supervisão ou assistência.
 
-- **Problema:** uma pessoa sozinha pode sofrer uma queda e não conseguir solicitar ajuda imediatamente.
-- **Público potencial:** pessoas idosas ou com necessidade de acompanhamento, familiares e cuidadores.
-- **Proposta:** câmera fixa + reconhecimento corporal no navegador + confirmação por voz.
-- **ODS relacionada:** ODS 3 — Saúde e Bem-Estar.
-- **Contexto:** proposta acadêmica de solução para a comunidade, ainda sem validação em campo.
-- **Integrantes:** Bruno Gonçalves Minitti (RM 571981), Nicolas Gomes de Almeida (RM 573079) e Lucas Ferreira Rodrigues Silva (RM 569742).
+## 1. Ficha CitizenTech
 
-## Funcionalidades presentes nesta versão
+| Item | Descrição |
+| --- | --- |
+| Problema | Uma pessoa sozinha pode sofrer uma queda e não conseguir pedir ajuda imediatamente. |
+| Cidadão beneficiado | Potencialmente pessoas idosas, pessoas com mobilidade reduzida e seus cuidadores. Público-alvo proposto, **não validado em campo**. |
+| Contexto da comunidade | Uso residencial com câmera fixa, preferencialmente em ambiente consentido, iluminado e com enquadramento adequado. |
+| Cidade e bairro de aplicação | **A definir pela equipe antes da entrega**. Não foi documentado um piloto em bairro específico. |
+| Proposta | Análise local de postura e movimento; identificação experimental de suspeitas; duas perguntas de confirmação; registro dos eventos. |
+| ODS | ODS 3 — Saúde e Bem-Estar. |
+| Indicador de impacto proposto | Percentual de eventos confirmados em vídeos de teste rotulados, falsos alarmes e tempo entre evento anotado e suspeita. Indicadores **experimentais**, não de eficácia clínica. |
+| Limite do protótipo | Sem validação clínica, sem monitoramento contínuo fora da aba da câmera e sem acionamento real de socorro. |
 
-- Webcam e pontos corporais com MediaPipe Pose Landmarker (modelo Full).
-- Classificação experimental de **em pé, sentado, deitado e agachado**.
-- Caminhada estimada quando há padrão de passos **e deslocamento aparente na imagem**.
-- Detecção experimental de suspeitas de queda por **movimento rápido + permanência em condição baixa ou inclinada**, com indicadores e horários.
-- Duas perguntas gravadas em `.m4a`; tentativa de reconhecimento de respostas por voz, ou botões de confirmação.
-- Diagnóstico de permissão, entrada do microfone e evento do reconhecimento de fala.
-- Testes unitários com sequências sintéticas (não validados em quedas reais).
-- **Laboratório de vídeos:** análise local de clips rotulados, métricas VP/VN/FP/FN, primeira suspeita, rastreamento, tempo de inferência, relatório JSON e comparação com relatório de versão anterior.
+### Equipe e responsabilidades
 
-**Importante:** não é dispositivo médico ou sistema de emergência certificado. O protótipo pode gerar falsos alarmes e deixar de reconhecer quedas. **Não envia notificações reais nem aciona serviços de emergência.** Não faça quedas reais para testá-lo.
+- **Bruno Gonçalves Minitti — RM 571981:** Front-end Design e Web Development (React, interface, integração do detector ao histórico e Git).
+- **Nicolas Gomes de Almeida — RM 573079:** frente de Computational Thinking com Python e Edge Computing.
+- **Lucas Ferreira Rodrigues Silva — RM 569742:** frente de Software & Total Experience Design, matemática aplicada e storytelling.
+- **Equipe:** integração da proposta CitizenTech e preparação da apresentação. As entregas das demais disciplinas devem ser verificadas separadamente.
 
-## Requisitos e execução
+## 2. Funcionalidades implementadas
 
-Node.js compatível com as versões de Vite instaladas; navegador moderno com permissão de câmera. Para usar o reconhecimento de fala, preferencialmente Chrome ou Edge em `localhost` ou HTTPS, com permissão de microfone e acesso ao serviço de fala do navegador.
+1. **Visão geral (Dashboard):** indicadores dos registros carregados e cinco eventos recentes, com acesso rápido às outras áreas.
+2. **Monitoramento ao vivo:** vídeo da webcam, landmarks corporais com MediaPipe Pose Landmarker (modelo Full) e análise experimental de posturas (em pé, sentado, deitado e agachado), caminhada e possíveis quedas.
+3. **Protocolo de confirmação:** dois áudios locais de perguntas, tentativa de reconhecimento de voz (`SpeechRecognition` ou `webkitSpeechRecognition`) e controles manuais como alternativa. Uma resposta de ajuda **não envia notificação real**.
+4. **Registro automático de suspeitas:** ao confirmar uma suspeita, grava uma ocorrência no Supabase; registra resposta positiva, pedido de ajuda, ausência de resposta ou descarte, quando disponíveis.
+5. **Histórico de eventos com CRUD externo:** criar registros de teste, consultar, pesquisar, filtrar, editar status/observação e excluir eventos após confirmação.
+6. **Laboratório de vídeos:** avalia arquivos locais com reprodução contínua, registra amostras e métricas, exporta JSON e compara versões da avaliação. Vídeos não são enviados para o banco.
+7. **Interface responsiva:** navegação e controles de desktop/celular, feedback de carregamento/erro e recursos básicos de acessibilidade.
+
+**Significado dos status do histórico:** `pendente` (não resolvido), `verificado` (pedido de ajuda registrado, sem envio de alerta), `resolvido` (pessoa informou estar bem ou edição manual) e `falso_alarme` (suspeita descartada ou edição manual).
+
+## 3. Tecnologias e arquitetura
+
+- **Interface:** React, Vite e Tailwind CSS.
+- **Visão computacional:** `@mediapipe/tasks-vision` / Pose Landmarker Full.
+- **Lógica experimental:** regras temporais em `src/utils/detectFall.js`, classificação em `classifyPosture.js` e caminhada em `detectWalking.js`.
+- **Dados:** Supabase JavaScript SDK, PostgreSQL, autenticação anônima e Row Level Security (RLS).
+- **Áudio e voz:** arquivos `.m4a` em `public/audio/`; API de reconhecimento de fala disponibilizada pelo navegador, quando compatível.
+- **Testes:** Node.js (`node --test`), ESLint e build do Vite.
+
+```text
+src/
+  components/
+    dashboard/       # indicadores e eventos recentes
+    events/          # listagem, formulário e confirmação
+    layout/          # cabeçalho e navegação
+    PoseCamera.jsx   # câmera, inferência e fluxo de suspeitas
+    VoiceConfirmation.jsx
+    VideoEvaluation.jsx
+  pages/             # HomePage, DashboardPage e HistoryPage
+  hooks/             # useEvents, useVoiceConfirmation, useVideoEvaluation
+  services/          # SDK Supabase, CRUD, gravador de eventos, MediaPipe
+  utils/             # regras e métricas, com testes
+supabase/migrations/ # criação da tabela e políticas RLS
+```
+
+O tratamento de câmera e vídeo ocorre no **navegador**. Apenas dados textuais das ocorrências são enviados ao Supabase, incluindo horário, tipo, origem, descrição e status. A aplicação não implementa gravação de vídeo nem armazenamento de áudio.
+
+## 4. Instalação e execução local
+
+### Pré-requisitos
+
+- Node.js compatível com a versão do Vite instalada e npm.
+- Navegador moderno com acesso à webcam. Para reconhecimento de fala, use preferencialmente Chrome/Edge, com suporte à API de fala e permissões adequadas.
+- Projeto no Supabase com **Anonymous Sign-Ins** habilitado e a migração SQL executada.
+
+### Passo a passo
 
 ```bash
 npm ci
+cp .env.example .env.local
+```
+
+Preencha **somente** `.env.local` com os dados do **seu** projeto Supabase:
+
+```dotenv
+VITE_SUPABASE_URL=https://ID_DO_PROJETO.supabase.co
+VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_SUA_CHAVE_PUBLICA
+```
+
+> A URL deve ser a **Project URL**, sem `/rest/v1` nem `/auth/v1`. Nunca coloque senha do banco, `service_role` ou `sb_secret_...` no frontend. `.env.local` não deve ser versionado.
+
+Em seguida:
+
+```bash
 npm run dev
 ```
 
-Para validar:
+Abra o endereço local exibido pelo Vite. Para testar e compilar:
 
 ```bash
 npm test
 npm run lint
 npm run build
+npm run preview
 ```
 
-## Laboratório de avaliação
+### Configuração do banco
 
-Abra a aba **Laboratório de vídeos**, selecione um vídeo local curto (MP4 ou WebM) e informe o que ocorre nele. O Amparo reproduz a análise com o **mesmo classificador e detector da câmera**, em amostras de aproximadamente 120 ms; nenhum vídeo é enviado ou gravado. Exportações contêm métricas derivadas e nomes dos arquivos, não pixels do vídeo. Para verificar mudanças futuras, importe um relatório de versão anterior e rode os mesmos arquivos.
+No painel do Supabase, ative a autenticação anônima e execute uma vez o arquivo `supabase/migrations/20261110_create_monitoring_events.sql` no **SQL Editor** do projeto correto. A migração cria a tabela `monitoring_events`, campos e políticas RLS. Não é necessário executá-la a cada inicialização.
 
-Leia [docs/AVALIACAO-QUEDAS.md](docs/AVALIACAO-QUEDAS.md) para cenários, métricas e limites. **Não provoque quedas físicas para teste.**
+Cada navegador recebe uma sessão anônima própria. As políticas RLS limitam a leitura e escrita aos **eventos daquela sessão**. Limpar os dados do navegador, trocar de dispositivo ou entrar em uma nova sessão pode impedir o acesso aos registros anteriores. O dashboard resume **até 100 eventos recentes carregados**, não o total histórico do banco.
 
-## Áudios
+## 5. Como testar as funcionalidades
 
-O Amparo utiliza automaticamente os arquivos abaixo (MP4/AAC `.m4a`, dependente do suporte do navegador):
+1. Abra **Histórico**, cadastre um **teste manual**, edite o status e a descrição, use a busca/filtro e exclua o registro.
+2. Abra **Visão geral** e confira a atualização dos indicadores após os testes do Histórico.
+3. Abra **Monitoramento**, autorize a câmera e observe o reconhecimento de postura. A análise para ao sair da área ou encerrar a câmera.
+4. Use a opção de **simulação do protocolo de voz** ou uma situação segura de demonstração; confira a ocorrência no Histórico, sem provocar quedas reais.
+5. Abra **Laboratório**, importe vídeos locais autorizados e exporte a avaliação em JSON. A interpretação de VP/VN/FP/FN/INC depende da rotulagem e da duração dos vídeos.
 
-- `public/audio/audio1.m4a` — “Oi! Você tá bem?”
-- `public/audio/audio2.m4a` — “Ei! Você tá bem? Me responde, por favor.”
+**Limitações conhecidas:** o reconhecimento de voz varia por navegador/serviço e pode depender de rede; a postura pode falhar por oclusão, iluminação e ângulo; o detector não fornece diagnóstico médico; uma aba de dashboard aberta não significa câmera ativa; resultados de vídeos simulados não comprovam precisão em situações reais.
 
-Os arquivos foram fornecidos para este protótipo. A interface não oferece seletor de voz; a reprodução de áudio não requer envio para um serviço de TTS em tempo real.
+## 6. Deploy
 
-## Privacidade e limites
+**Aplicação publicada (HTTPS):** a preencher após a publicação e validação pela equipe.
 
-- A imagem é processada no navegador; o protótipo não implementa gravação de vídeo.
-- O nível do microfone é calculado localmente; o protótipo não salva gravações nem históricos de áudio.
-- **SpeechRecognition pode processar áudio em um serviço externo do navegador.** A autorização pelo `getUserMedia` não assegura que o reconhecimento funcionará.
-- O detector requer câmera fixa, iluminação/enquadramento adequados e pessoa suficientemente visível.
-- Em testes de software, simule coordenadas ou use vídeos com consentimento, sem provocar quedas físicas.
+**Repositório do projeto:** https://github.com/br330a/amparo (acesso conforme permissões da equipe).
 
-## Arquitetura atual
+Para publicar com **Vercel**:
 
-- `src/services/poseLandmarker.js`: inicialização da IA.
-- `src/components/PoseCamera.jsx`: webcam, análise e interface.
-- `src/utils/classifyPosture.js`: postura + indicadores.
-- `src/utils/detectWalking.js`: movimento e deslocamento.
-- `src/utils/detectFall.js`: máquina de estados da suspeita de queda.
-- `src/hooks/useVoiceConfirmation.js`: áudio, permissões e reconhecimento.
-- `src/components/VoiceConfirmation.jsx`: interface e diagnóstico de voz.
-- `src/utils/interpretVoiceResponse.js`: interpretação local de textos transcritos.
-- `src/components/VideoEvaluation.jsx`: laboratório de análise de vídeos locais.
-- `src/hooks/useVideoEvaluation.js`: seleção, cancelamento e coleta dos resultados.
-- `src/utils/runVideoEvaluation.js`: inferência por quadros e reprodução do detector temporal.
-- `src/utils/evaluationMetrics.js`: métricas por vídeo e por conjunto.
-- `src/utils/compareEvaluations.js`: comparação de relatórios entre versões.
+1. Envie a branch validada para `main` no GitHub e importe o repositório em um projeto Vercel (framework **Vite**).
+2. Configure no painel da Vercel as mesmas variáveis `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` com os **valores reais**, para os ambientes que serão usados. O Vite incorpora as variáveis `VITE_*` no build: use apenas dados publicáveis.
+3. Faça o deploy/redeploy, acesse a URL `https://...vercel.app` e valide o carregamento da aplicação, o CRUD, a câmera e o protocolo de voz.
+4. Cole o link HTTPS nesta seção e confira que o GitHub e o ZIP enviados nas duas disciplinas correspondem à mesma versão.
 
-## Próximas entregas
+Por ser uma demonstração com contas anônimas, antes de divulgação ampla avalie limitação de abuso de cadastros e configuração de proteção anti-bot no Supabase. O sistema não foi projetado para armazenar dados sensíveis de terceiros.
 
-Dashboard completo, histórico persistente de eventos, API e CRUD externo, contatos de emergência, integração com Edge/IoT e documentação acadêmica final. Essas funcionalidades **ainda não estão implementadas** neste ZIP.
+## 7. Privacidade, segurança e responsabilidade
 
-Consulte também `AI.md` para transparência sobre o uso de ferramentas de IA.
+- Use imagens de pessoas apenas com consentimento; prefira vídeos próprios e simulados com segurança.
+- Não grave quedas reais nem peça a pessoas vulneráveis que caiam para testar o protótipo.
+- A API externa armazena **metadados textuais de eventos**, não vídeo ou áudio.
+- A segurança dos dados depende também das políticas RLS; **não** desative RLS para corrigir erros de integração.
+- `SpeechRecognition` pode transmitir áudio ao serviço de fala do navegador; o projeto não controla essa infraestrutura externa.
+- O protótipo não oferece resgate, acionamento de familiares nem monitoramento permanente.
+
+## 8. Entrega acadêmica
+
+Esta base de código é usada em **Front-end Design** e **Web Development**, com submissões **separadas** conforme o enunciado da FIAP. Antes de entregar, conferir: histórico de pelo menos 15 commits significativos, acesso de escrita dos professores ao repositório privado, URL do deploy HTTPS, README e `AI.md` atualizados, testes/lint/build e ZIP do código **sem** `node_modules`, `dist` nem `.env.local`.
+
+**Pendências acadêmicas que não podem ser presumidas pelo código:** cidade/bairro do cidadão, evidência de conversa com público afetado (se exigida pela equipe), alinhamento com os outros cinco trabalhos da GS e confirmação dos acessos/submissões no Teams.
+
+Veja `AI.md` para o registro de uso de IA e `docs/AVALIACAO-QUEDAS.md` para o protocolo de avaliação experimental.
