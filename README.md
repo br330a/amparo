@@ -11,7 +11,7 @@ Protótipo acadêmico de acompanhamento corporal por câmera que identifica **mo
 | Problema | Uma pessoa sozinha pode sofrer uma queda e não conseguir pedir ajuda imediatamente. |
 | Cidadão beneficiado | Potencialmente pessoas idosas, pessoas com mobilidade reduzida e seus cuidadores. Público-alvo proposto, **não validado em campo**. |
 | Contexto da comunidade | Uso residencial com câmera fixa, preferencialmente em ambiente consentido, iluminado e com enquadramento adequado. |
-| Cidade e bairro de aplicação | **A definir pela equipe antes da entrega**. Não foi documentado um piloto em bairro específico. |
+| Cidade e bairro de aplicação | **São Paulo – SP, Vila Mariana.** Região escolhida como cenário proposto devido à elevada proporção de moradores idosos. Segundo dados da Prefeitura de São Paulo referentes a 2019, aproximadamente 25,1% dos moradores do distrito tinham 60 anos ou mais. Não houve implantação ou piloto em campo. |
 | Proposta | Análise local de postura e movimento; identificação experimental de suspeitas; duas perguntas de confirmação; registro dos eventos. |
 | ODS | ODS 3 — Saúde e Bem-Estar. |
 | Indicador de impacto proposto | Percentual de eventos confirmados em vídeos de teste rotulados, falsos alarmes e tempo entre evento anotado e suspeita. Indicadores **experimentais**, não de eficácia clínica. |
@@ -146,6 +146,6 @@ Por ser uma demonstração com contas anônimas, antes de divulgação ampla ava
 
 Esta base de código é usada em **Front-end Design** e **Web Development**, com submissões **separadas** conforme o enunciado da FIAP. Antes de entregar, conferir: histórico de pelo menos 15 commits significativos, acesso de escrita dos professores ao repositório privado, URL do deploy HTTPS, README e `AI.md` atualizados, testes/lint/build e ZIP do código **sem** `node_modules`, `dist` nem `.env.local`.
 
-**Pendências acadêmicas que não podem ser presumidas pelo código:** cidade/bairro do cidadão, evidência de conversa com público afetado (se exigida pela equipe), alinhamento com os outros cinco trabalhos da GS e confirmação dos acessos/submissões no Teams.
+**Pendências acadêmicas que não podem ser presumidas pelo código:** substituir o marcador de **cidade/UF e bairro de referência** da Ficha CitizenTech pelo local escolhido pela equipe, acrescentar evidências reais de conversa com público afetado caso a equipe as possua, alinhar as outras cinco entregas da GS e confirmar acessos/submissões no Teams.
 
 Veja `AI.md` para o registro de uso de IA e `docs/AVALIACAO-QUEDAS.md` para o protocolo de avaliação experimental.
