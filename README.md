@@ -1,8 +1,82 @@
-# Amparo — Global Solution FIAP 2026.2 | CitizenTech
+# Amparo — Sistema Inteligente de Detecção de Quedas
 
-Protótipo acadêmico de acompanhamento corporal por câmera que identifica **movimentos potencialmente compatíveis com quedas**, solicita confirmação por voz e mantém um **histórico de ocorrências**. Desenvolvido para a Global Solution 2026.2 do primeiro ano de Engenharia de Software da FIAP.
+Protótipo acadêmico de monitoramento corporal em tempo real, utilizando inteligência artificial e visão computacional para identificar movimentos potencialmente compatíveis com quedas.
 
-> **Aviso:** o Amparo **não é um dispositivo médico, sistema de segurança certificado ou serviço de emergência**. Pode gerar falsos positivos e deixar de detectar quedas. **Não envia SMS, mensagens ou chamadas reais** a familiares ou ao resgate. Não deve ser usado como única forma de supervisão ou assistência.
+Desenvolvido para a Global Solution 2026.2 da FIAP, no curso de Engenharia de Software, dentro da proposta CitizenTech.
+
+**Status:** protótipo funcional e publicado.
+
+**Demonstração:** [Acessar Amparo](https://amparo-bay.vercel.app/)
+
+## Sobre o projeto
+
+O Amparo surgiu da necessidade de investigar soluções tecnológicas que auxiliem pessoas idosas, pessoas com mobilidade reduzida e suas redes de cuidado em situações de possíveis quedas.
+
+A aplicação utiliza uma câmera para analisar movimentos e posturas corporais, identificar situações suspeitas, iniciar um protocolo de confirmação e registrar ocorrências para acompanhamento.
+
+## Principais funcionalidades
+
+- Monitoramento corporal em tempo real.
+- Reconhecimento de 33 pontos corporais utilizando MediaPipe Pose Landmarker.
+- Classificação de posturas: em pé, sentado, agachado e deitado.
+- Reconhecimento de caminhada.
+- Detecção experimental de possíveis quedas por regras temporais.
+- Protocolo de confirmação por voz e controles manuais.
+- Histórico de ocorrências com persistência de dados.
+- Dashboard de acompanhamento.
+- Laboratório de vídeos para avaliação do detector.
+- Exportação de métricas experimentais em JSON.
+- Interface responsiva.
+
+## Tecnologias utilizadas
+
+| Categoria | Tecnologias |
+| --- | --- |
+| Front-end | React, JavaScript, Vite, Tailwind CSS |
+| Visão computacional | MediaPipe Pose Landmarker |
+| Banco de dados | Supabase, PostgreSQL |
+| Segurança de dados | Row Level Security (RLS) |
+| Reconhecimento de voz | Web Speech API |
+| Qualidade | Testes automatizados, Node.js Test Runner, ESLint |
+| Hospedagem | Vercel |
+| Versionamento | Git, GitHub |
+
+## Minhas contribuições
+
+**Bruno Gonçalves Minitti — Front-end Design e Web Development**
+
+- Planejamento de funcionalidades e fluxos de interação.
+- Desenvolvimento e validação das interfaces web.
+- Integração do MediaPipe à aplicação.
+- Definição e refinamento das regras de classificação de posturas e detecção de possíveis quedas.
+- Desenvolvimento de cenários de teste e validação experimental.
+- Integração do detector ao histórico de ocorrências.
+- Melhorias de usabilidade e experiência do usuário.
+- Versionamento e publicação da aplicação.
+
+## Equipe
+
+| Integrante | Área de atuação |
+| --- | --- |
+| Bruno Gonçalves Minitti | Front-end Design e Web Development |
+| Nicolas Gomes de Almeida | Computational Thinking com Python e Edge Computing |
+| Lucas Ferreira Rodrigues Silva | Software & Total Experience Design, matemática aplicada e storytelling |
+
+## Privacidade e responsabilidade
+
+O processamento de imagens da câmera ocorre no navegador. O sistema armazena metadados textuais das ocorrências, sem gravar vídeos ou armazenar áudios.
+
+O Amparo é um protótipo acadêmico experimental. Não é um dispositivo médico, sistema de segurança certificado ou serviço de emergência. Pode gerar falsos positivos e deixar de detectar quedas.
+
+Não realiza notificações reais a familiares ou serviços de emergência e não deve ser utilizado como única forma de supervisão ou assistência.
+
+---
+
+## Documentação técnica e acadêmica
+
+As seções seguintes apresentam os requisitos, arquitetura, funcionalidades, instalação, testes e limitações do protótipo.
+
+---
 
 ## 1. Ficha CitizenTech
 
